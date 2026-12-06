@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
-import { onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 
 interface BlobConfig {
   id: number;
@@ -21,9 +21,28 @@ interface BlobRuntime extends BlobConfig {
   isSmall: boolean;
   ejectCooldown: number;
   escapeTimer: number;
+  visualAngleDeg: number;
+  visualStretch: number;
 }
 
 const TARGET_DATE = new Date('2027-03-02T00:00:00+02:00').getTime();
+
+const DEFAULT_TUNING = {
+  gooBlur: 26,
+  gooAlphaGain: 25,
+  auraBlur: 72,
+  auraOpacity: 1,
+  sizeScale: 1,
+  speedScale: 1,
+  turnRate: 1.45,
+};
+
+const panelOpen = ref(false);
+const tuning = reactive({ ...DEFAULT_TUNING });
+
+function resetTuning(): void {
+  Object.assign(tuning, DEFAULT_TUNING);
+}
 
 const countdown = reactive({
   days: '00',
@@ -65,11 +84,37 @@ function setBlobEl(id: number, el: unknown): void {
 }
 
 const stageSvgRef = ref<SVGSVGElement | null>(null);
+const auraBlurRef = ref<SVGFEGaussianBlurElement | null>(null);
+const gooBlurRef = ref<SVGFEGaussianBlurElement | null>(null);
+const gooMatrixRef = ref<SVGFEColorMatrixElement | null>(null);
 
 let countdownTimer: number | null = null;
 let rafId: number | null = null;
 let resizeObserver: ResizeObserver | null = null;
 let cleanupEvents: (() => void) | null = null;
+
+function syncFilterAttributes(): void {
+  if (auraBlurRef.value) {
+    auraBlurRef.value.setAttribute('stdDeviation', String(tuning.auraBlur));
+  }
+  if (gooBlurRef.value) {
+    gooBlurRef.value.setAttribute('stdDeviation', String(tuning.gooBlur));
+  }
+  if (gooMatrixRef.value) {
+    gooMatrixRef.value.setAttribute(
+      'values',
+      `1 0 0 0 0
+       0 1 0 0 0
+       0 0 1 0 0
+       0 0 0 ${tuning.gooAlphaGain} -9.2`,
+    );
+  }
+}
+
+watch(
+  () => [tuning.auraBlur, tuning.gooBlur, tuning.gooAlphaGain],
+  syncFilterAttributes,
+);
 
 function pad2(n: number): string {
   return String(Math.max(0, Math.floor(n))).padStart(2, '0');
@@ -85,7 +130,12 @@ function updateCountdown(): void {
   countdown.seconds = pad2(totalSeconds % 60);
 }
 
+function shortestAngleDiffDeg(fromDeg: number, toDeg: number): number {
+  return ((toDeg - fromDeg + 540) % 360) - 180;
+}
+
 onMounted(() => {
+  syncFilterAttributes();
   updateCountdown();
   countdownTimer = window.setInterval(updateCountdown, 1000);
 
@@ -107,10 +157,12 @@ onMounted(() => {
     const isSmall = cfg.baseRadius < 0.10;
     return {
       ...cfg,
-      radius: cfg.baseRadius,
+      radius: cfg.baseRadius * tuning.sizeScale,
       isSmall,
       ejectCooldown: isSmall ? 0.8 + (idx % 6) * 0.85 : 0,
       escapeTimer: 0,
+      visualAngleDeg: 0,
+      visualStretch: 0,
     };
   });
 
@@ -179,10 +231,15 @@ onMounted(() => {
 
   function updatePhysics(time: number, dt: number): void {
     const clampedDt = Math.min(dt, 0.05);
+    const speedMult = tuning.speedScale;
+    const sizeMult = tuning.sizeScale;
 
     for (let i = 0; i < blobs.length; i++) {
       const b = blobs[i];
-      b.radius = b.baseRadius * (1 + 0.06 * Math.sin(time * b.breathFreq + b.breathPhase));
+      const effectiveBase = b.baseRadius * sizeMult;
+      b.radius =
+        effectiveBase *
+        (1 + 0.05 * Math.sin(time * speedMult * (b.isSmall ? b.breathFreq : b.breathFreq * 0.65) + b.breathPhase));
       if (b.ejectCooldown > 0) b.ejectCooldown = Math.max(0, b.ejectCooldown - clampedDt);
       if (b.escapeTimer > 0) b.escapeTimer = Math.max(0, b.escapeTimer - clampedDt);
     }
@@ -200,13 +257,13 @@ onMounted(() => {
         const bothHero = !a.isSmall && !b.isSmall;
         const oneSmall = a.isSmall !== b.isSmall;
         const sumR = a.radius + b.radius;
-        const attractRange = sumR * (bothHero ? 2.15 : 1.85);
-        const repelDist = sumR * (bothHero ? 0.72 : 0.94);
+        const attractRange = sumR * (bothHero ? 2.1 : 1.85);
+        const repelDist = sumR * (bothHero ? 0.68 : 0.94);
 
         if (dist < repelDist) {
           const overlap = (repelDist - dist) / repelDist;
-          const push = (bothHero ? 0.14 + overlap * 0.36 : 0.22 + overlap * 0.58) * clampedDt;
-          const glide = overlap * (bothHero ? 0.24 : 0.16) * clampedDt;
+          const push = (bothHero ? 0.07 + overlap * 0.16 : 0.22 + overlap * 0.58) * speedMult * clampedDt;
+          const glide = overlap * (bothHero ? 0.06 : 0.16) * speedMult * clampedDt;
           const swirl = (i + j) % 2 === 0 ? 1 : -1;
 
           a.vx += (-nx * push - ny * glide * swirl) * a.mobility;
@@ -225,12 +282,12 @@ onMounted(() => {
               const sinA = Math.sin(angleOffset);
               const launchX = outX * cosA - outY * sinA;
               const launchY = outX * sinA + outY * cosA;
-              const burstSpeed = 0.44 + (small.id % 3) * 0.065;
+              const burstSpeed = (0.44 + (small.id % 3) * 0.065) * speedMult;
 
               small.vx += launchX * burstSpeed;
               small.vy += launchY * burstSpeed;
-              big.vx -= launchX * 0.04;
-              big.vy -= launchY * 0.04;
+              big.vx -= launchX * 0.02 * speedMult;
+              big.vy -= launchY * 0.02 * speedMult;
 
               small.escapeTimer = 1.9 + (small.id % 3) * 0.35;
               small.ejectCooldown = 4.6 + (small.id % 4) * 1.15;
@@ -238,8 +295,8 @@ onMounted(() => {
           }
         } else if (dist < attractRange && !(a.escapeTimer > 0 && b.escapeTimer > 0)) {
           const t = 1 - (dist - repelDist) / (attractRange - repelDist);
-          const pullBase = bothHero ? 0.12 : oneSmall ? 0.14 : 0.11;
-          const pull = t * t * pullBase * clampedDt;
+          const pullBase = bothHero ? 0.08 : oneSmall ? 0.14 : 0.11;
+          const pull = t * t * pullBase * speedMult * clampedDt;
 
           a.vx += nx * pull * a.mobility;
           a.vy += ny * pull * a.mobility;
@@ -257,19 +314,27 @@ onMounted(() => {
       const b = blobs[i];
       const escaping = b.escapeTimer > 0;
 
-      const wanderX = Math.cos(time * ((escaping ? 0.42 : 0.55) + i * 0.09) + b.breathPhase) * (escaping ? 0.032 : b.isSmall ? 0.15 : 0.115);
-      const wanderY = Math.sin(time * ((escaping ? 0.38 : 0.48) + i * 0.08) + b.breathPhase * 1.3) * (escaping ? 0.032 : b.isSmall ? 0.15 : 0.115);
+      const wanderFreqX = b.isSmall
+        ? ((escaping ? 0.42 : 0.55) + i * 0.09)
+        : (0.22 + i * 0.035);
+      const wanderFreqY = b.isSmall
+        ? ((escaping ? 0.38 : 0.48) + i * 0.08)
+        : (0.19 + i * 0.03);
+      const wanderAmp = (escaping ? 0.032 : b.isSmall ? 0.15 : 0.048) * speedMult;
 
-      const centerPull = escaping ? 0.008 : b.isSmall ? 0.045 : 0.045;
+      const wanderX = Math.cos(time * wanderFreqX + b.breathPhase) * wanderAmp;
+      const wanderY = Math.sin(time * wanderFreqY + b.breathPhase * 1.3) * wanderAmp;
+
+      const centerPull = (escaping ? 0.008 : b.isSmall ? 0.045 : 0.036) * speedMult;
       b.vx += (wanderX - b.x * centerPull) * b.mobility * clampedDt;
       b.vy += (wanderY - b.y * centerPull) * b.mobility * clampedDt;
 
-      const damping = Math.exp(-(escaping ? 0.55 : 1.35) * clampedDt);
+      const damping = Math.exp(-(escaping ? 0.55 : b.isSmall ? 1.35 : 1.85) * clampedDt);
       b.vx *= damping;
       b.vy *= damping;
 
       const speed = Math.hypot(b.vx, b.vy);
-      const maxSpeed = escaping ? 0.58 : b.isSmall ? 0.34 : 0.24;
+      const maxSpeed = (escaping ? 0.58 : b.isSmall ? 0.34 : 0.12) * Math.max(0.25, speedMult);
       if (speed > maxSpeed) {
         const scale = maxSpeed / speed;
         b.vx *= scale;
@@ -299,6 +364,22 @@ onMounted(() => {
         b.y = limitY;
         b.vy = -Math.abs(b.vy) * 0.72;
       }
+
+      const currentSpeed = Math.hypot(b.vx, b.vy);
+      const minTurnSpeed = b.isSmall ? 0.004 : 0.018;
+      const targetStretch = Math.min(
+        b.isSmall ? 0.22 : 0.05,
+        currentSpeed * (b.isSmall ? 0.48 : 0.35),
+      );
+      const stretchLerp = 1 - Math.exp(-(b.isSmall ? 8 : 3.5) * clampedDt);
+      b.visualStretch += (targetStretch - b.visualStretch) * stretchLerp;
+
+      if (currentSpeed > minTurnSpeed) {
+        const targetAngleDeg = (Math.atan2(b.vy, b.vx) * 180) / Math.PI;
+        const turnRate = b.isSmall ? 7.5 : tuning.turnRate;
+        const angleLerp = 1 - Math.exp(-turnRate * clampedDt);
+        b.visualAngleDeg += shortestAngleDiffDeg(b.visualAngleDeg, targetAngleDeg) * angleLerp;
+      }
     }
   }
 
@@ -309,13 +390,9 @@ onMounted(() => {
       const cy = b.y * UNIT_SCALE;
       const r = b.radius * UNIT_SCALE;
 
-      const speed = Math.hypot(b.vx, b.vy);
-      const stretch = Math.min(b.isSmall ? 0.24 : 0.14, speed * (b.isSmall ? 0.52 : 0.45));
-      const angleDeg = speed > 0.002 ? (Math.atan2(b.vy, b.vx) * 180) / Math.PI : 0;
-
-      const scaleX = 1 + stretch;
+      const scaleX = 1 + b.visualStretch;
       const scaleY = 1 / Math.sqrt(scaleX);
-      const transform = `translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) rotate(${angleDeg.toFixed(1)}) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
+      const transform = `translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) rotate(${b.visualAngleDeg.toFixed(1)}) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
       const rStr = r.toFixed(1);
       const auraRStr = (r * 1.15).toFixed(1);
 
@@ -387,12 +464,13 @@ onBeforeUnmount(() => {
     >
       <defs>
         <filter id="ambient-aura" x="-60%" y="-60%" width="220%" height="220%">
-          <feGaussianBlur stdDeviation="72" />
+          <feGaussianBlur ref="auraBlurRef" stdDeviation="72" />
         </filter>
 
         <filter id="liquid-goo" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
-          <feGaussianBlur in="SourceGraphic" stdDeviation="26" result="blur" />
+          <feGaussianBlur ref="gooBlurRef" in="SourceGraphic" stdDeviation="26" result="blur" />
           <feColorMatrix
+            ref="gooMatrixRef"
             in="blur"
             mode="matrix"
             values="1 0 0 0 0
@@ -450,7 +528,7 @@ onBeforeUnmount(() => {
       </defs>
 
       <!-- Layer 1: Ambient glow -->
-      <g id="aura-layer" filter="url(#ambient-aura)">
+      <g id="aura-layer" filter="url(#ambient-aura)" :style="{ opacity: tuning.auraOpacity }">
         <ellipse
           v-for="cfg in blobConfigs"
           :key="'aura-' + cfg.id"
@@ -526,6 +604,81 @@ onBeforeUnmount(() => {
         </div>
       </section>
     </main>
+
+    <!-- Live Blob Tuner -->
+    <aside class="tuner-wrap" aria-label="Blob property controls">
+      <button
+        type="button"
+        class="tuner-toggle"
+        :aria-expanded="panelOpen"
+        @click="panelOpen = !panelOpen"
+      >
+        {{ panelOpen ? 'Hide Tuner' : 'Tune Blobs' }}
+      </button>
+
+      <div v-if="panelOpen" class="tuner-panel">
+        <div class="tuner-header">
+          <span class="tuner-title">Blob Tuner</span>
+          <button type="button" class="tuner-reset" @click="resetTuning">Reset</button>
+        </div>
+
+        <label class="tuner-row">
+          <span class="tuner-meta">
+            <span>Goo Blur</span>
+            <span>{{ tuning.gooBlur }}</span>
+          </span>
+          <input v-model.number="tuning.gooBlur" type="range" min="10" max="48" step="1" />
+        </label>
+
+        <label class="tuner-row">
+          <span class="tuner-meta">
+            <span>Goo Contrast</span>
+            <span>{{ tuning.gooAlphaGain }}</span>
+          </span>
+          <input v-model.number="tuning.gooAlphaGain" type="range" min="14" max="40" step="0.5" />
+        </label>
+
+        <label class="tuner-row">
+          <span class="tuner-meta">
+            <span>Aura Blur</span>
+            <span>{{ tuning.auraBlur }}</span>
+          </span>
+          <input v-model.number="tuning.auraBlur" type="range" min="25" max="130" step="2" />
+        </label>
+
+        <label class="tuner-row">
+          <span class="tuner-meta">
+            <span>Aura Opacity</span>
+            <span>{{ tuning.auraOpacity.toFixed(2) }}</span>
+          </span>
+          <input v-model.number="tuning.auraOpacity" type="range" min="0" max="1.5" step="0.05" />
+        </label>
+
+        <label class="tuner-row">
+          <span class="tuner-meta">
+            <span>Blob Size</span>
+            <span>{{ tuning.sizeScale.toFixed(2) }}x</span>
+          </span>
+          <input v-model.number="tuning.sizeScale" type="range" min="0.6" max="1.5" step="0.05" />
+        </label>
+
+        <label class="tuner-row">
+          <span class="tuner-meta">
+            <span>Drift Speed</span>
+            <span>{{ tuning.speedScale.toFixed(2) }}x</span>
+          </span>
+          <input v-model.number="tuning.speedScale" type="range" min="0.2" max="2" step="0.05" />
+        </label>
+
+        <label class="tuner-row">
+          <span class="tuner-meta">
+            <span>Turn Smoothness</span>
+            <span>{{ tuning.turnRate.toFixed(2) }}</span>
+          </span>
+          <input v-model.number="tuning.turnRate" type="range" min="0.3" max="4" step="0.05" />
+        </label>
+      </div>
+    </aside>
   </div>
 </template>
 
@@ -666,6 +819,104 @@ onBeforeUnmount(() => {
     rgba(255, 255, 255, 0)
   );
   flex-shrink: 0;
+}
+
+.tuner-wrap {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  font-family: 'Switzer', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.tuner-toggle {
+  cursor: pointer;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(12, 16, 36, 0.72);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.tuner-toggle:hover {
+  border-color: rgba(255, 255, 255, 0.36);
+  background: rgba(20, 26, 56, 0.84);
+}
+
+.tuner-panel {
+  width: min(264px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(10, 14, 30, 0.82);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: rgba(255, 255, 255, 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.tuner-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.tuner-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.tuner-reset {
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.7rem;
+}
+
+.tuner-reset:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.tuner-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.tuner-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.78);
+  font-variant-numeric: tabular-nums;
+}
+
+.tuner-row input[type='range'] {
+  width: 100%;
+  accent-color: #3e5bff;
+  cursor: pointer;
+  margin: 0;
 }
 
 @media (max-width: 420px) {
