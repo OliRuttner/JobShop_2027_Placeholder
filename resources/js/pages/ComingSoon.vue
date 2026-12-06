@@ -65,16 +65,6 @@ function setBlobEl(id: number, el: unknown): void {
 }
 
 const stageSvgRef = ref<SVGSVGElement | null>(null);
-const specularLightRef = ref<SVGFEDistantLightElement | null>(null);
-const glassClipRectRef = ref<SVGRectElement | null>(null);
-const glassRimOuterRef = ref<SVGRectElement | null>(null);
-const glassRimInnerRef = ref<SVGRectElement | null>(null);
-const glassOccluderRectRef = ref<SVGRectElement | null>(null);
-const glassRefractFilterRef = ref<SVGFilterElement | null>(null);
-const glassRimFilterRef = ref<SVGFilterElement | null>(null);
-const glassInteriorScaleRef = ref<SVGGElement | null>(null);
-const glassRimScaleRef = ref<SVGGElement | null>(null);
-const countdownGlassRef = ref<HTMLElement | null>(null);
 
 let countdownTimer: number | null = null;
 let rafId: number | null = null;
@@ -100,12 +90,18 @@ onMounted(() => {
   countdownTimer = window.setInterval(updateCountdown, 1000);
 
   const stageSvg = stageSvgRef.value;
-  const glassEl = countdownGlassRef.value;
   if (!stageSvg) return;
 
   const UNIT_SCALE = 1000;
   let viewWidth = window.innerWidth || 1280;
   let viewHeight = window.innerHeight || 720;
+
+  const reducedMotionQuery =
+    typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : null;
+  let prefersReducedMotion = reducedMotionQuery?.matches ?? false;
+  let isPageHidden = typeof document !== 'undefined' ? document.hidden : false;
 
   const blobs: BlobRuntime[] = blobConfigs.map((cfg, idx) => {
     const isSmall = cfg.baseRadius < 0.10;
@@ -118,89 +114,6 @@ onMounted(() => {
     };
   });
 
-  const pointer = {
-    x: 0,
-    y: 0,
-    targetX: 0,
-    targetY: 0,
-    active: false,
-    strength: 0,
-  };
-
-  function updatePointerFromClient(clientX: number, clientY: number): void {
-    const minDim = Math.max(1, Math.min(viewWidth, viewHeight));
-    pointer.targetX = (clientX - viewWidth * 0.5) / minDim;
-    pointer.targetY = (clientY - viewHeight * 0.5) / minDim;
-    pointer.active = true;
-  }
-
-  const onPointerMove = (e: PointerEvent) => updatePointerFromClient(e.clientX, e.clientY);
-  const onPointerLeave = () => {
-    pointer.active = false;
-  };
-  const onTouchMove = (e: TouchEvent) => {
-    if (e.touches.length > 0) {
-      updatePointerFromClient(e.touches[0].clientX, e.touches[0].clientY);
-    }
-  };
-  const onTouchEnd = () => {
-    pointer.active = false;
-  };
-
-  function syncGlassToSvg(): void {
-    if (!glassEl || !stageSvg) return;
-    const svgRect = stageSvg.getBoundingClientRect();
-    const glassRect = glassEl.getBoundingClientRect();
-    if (svgRect.width <= 0 || svgRect.height <= 0 || glassRect.width <= 0 || glassRect.height <= 0) return;
-
-    const vb = stageSvg.viewBox.baseVal;
-    const scaleX = vb.width / svgRect.width;
-    const scaleY = vb.height / svgRect.height;
-
-    const x = vb.x + (glassRect.left - svgRect.left) * scaleX;
-    const y = vb.y + (glassRect.top - svgRect.top) * scaleY;
-    const w = glassRect.width * scaleX;
-    const h = glassRect.height * scaleY;
-    const rx = Math.min(w, h) * 0.5;
-
-    for (const rect of [
-      glassClipRectRef.value,
-      glassRimOuterRef.value,
-      glassRimInnerRef.value,
-      glassOccluderRectRef.value,
-    ]) {
-      if (rect) {
-        rect.setAttribute('x', x.toFixed(2));
-        rect.setAttribute('y', y.toFixed(2));
-        rect.setAttribute('width', w.toFixed(2));
-        rect.setAttribute('height', h.toFixed(2));
-        if (rect !== glassOccluderRectRef.value) {
-          rect.setAttribute('rx', rx.toFixed(2));
-          rect.setAttribute('ry', rx.toFixed(2));
-        }
-      }
-    }
-
-    const padX = Math.max(80, w * 0.35);
-    const padY = Math.max(80, h * 0.6);
-    for (const filter of [glassRefractFilterRef.value, glassRimFilterRef.value]) {
-      if (filter) {
-        filter.setAttribute('x', (x - padX).toFixed(2));
-        filter.setAttribute('y', (y - padY).toFixed(2));
-        filter.setAttribute('width', (w + padX * 2).toFixed(2));
-        filter.setAttribute('height', (h + padY * 2).toFixed(2));
-      }
-    }
-
-    const cx = x + w * 0.5;
-    const cy = y + h * 0.5;
-    const interiorTransform = `translate(${cx.toFixed(2)}, ${cy.toFixed(2)}) scale(1.06) translate(${(-cx).toFixed(2)}, ${(-cy).toFixed(2)})`;
-    const rimTransform = `translate(${cx.toFixed(2)}, ${cy.toFixed(2)}) scale(1.13) translate(${(-cx).toFixed(2)}, ${(-cy).toFixed(2)})`;
-
-    glassInteriorScaleRef.value?.setAttribute('transform', interiorTransform);
-    glassRimScaleRef.value?.setAttribute('transform', rimTransform);
-  }
-
   function resizeStage(): void {
     viewWidth = window.innerWidth || 1280;
     viewHeight = window.innerHeight || 720;
@@ -209,57 +122,63 @@ onMounted(() => {
     const vbWidth = (viewWidth / minDim) * UNIT_SCALE;
     const vbHeight = (viewHeight / minDim) * UNIT_SCALE;
 
-    stageSvg!.setAttribute('viewBox', `${(-vbWidth * 0.5).toFixed(2)} ${(-vbHeight * 0.5).toFixed(2)} ${vbWidth.toFixed(2)} ${vbHeight.toFixed(2)}`);
-    syncGlassToSvg();
+    stageSvg!.setAttribute(
+      'viewBox',
+      `${(-vbWidth * 0.5).toFixed(2)} ${(-vbHeight * 0.5).toFixed(2)} ${vbWidth.toFixed(2)} ${vbHeight.toFixed(2)}`,
+    );
   }
 
-  window.addEventListener('pointermove', onPointerMove, { passive: true });
-  window.addEventListener('pointerleave', onPointerLeave, { passive: true });
-  window.addEventListener('touchmove', onTouchMove, { passive: true });
-  window.addEventListener('touchend', onTouchEnd, { passive: true });
+  let lastTime = performance.now();
+  const startTime = lastTime;
+
+  function stopLoop(): void {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  function startLoop(): void {
+    if (rafId !== null || isPageHidden || prefersReducedMotion) return;
+    lastTime = performance.now();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  const onVisibilityChange = () => {
+    isPageHidden = document.hidden;
+    if (isPageHidden) {
+      stopLoop();
+    } else {
+      startLoop();
+    }
+  };
+
+  const onReducedMotionChange = (e: MediaQueryListEvent) => {
+    prefersReducedMotion = e.matches;
+    if (prefersReducedMotion) {
+      stopLoop();
+    } else {
+      startLoop();
+    }
+  };
+
   window.addEventListener('resize', resizeStage, { passive: true });
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  reducedMotionQuery?.addEventListener('change', onReducedMotionChange);
 
   if (typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(() => syncGlassToSvg());
+    resizeObserver = new ResizeObserver(() => resizeStage());
     resizeObserver.observe(stageSvg);
-    if (glassEl) resizeObserver.observe(glassEl);
   }
 
   cleanupEvents = () => {
-    window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('pointerleave', onPointerLeave);
-    window.removeEventListener('touchmove', onTouchMove);
-    window.removeEventListener('touchend', onTouchEnd);
     window.removeEventListener('resize', resizeStage);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    reducedMotionQuery?.removeEventListener('change', onReducedMotionChange);
   };
 
   function updatePhysics(time: number, dt: number): void {
     const clampedDt = Math.min(dt, 0.05);
-
-    const ptrLerp = 1 - Math.exp(-9.0 * clampedDt);
-    pointer.x += (pointer.targetX - pointer.x) * ptrLerp;
-    pointer.y += (pointer.targetY - pointer.y) * ptrLerp;
-    pointer.strength += ((pointer.active ? 1.0 : 0.0) - pointer.strength) * (1 - Math.exp(-3.5 * clampedDt));
-
-    const ambientX = Math.cos(time * 0.28) * 340;
-    const ambientY = Math.sin(time * 0.22) * 310 - 60;
-    const cursorX = pointer.x * UNIT_SCALE;
-    const cursorY = pointer.y * UNIT_SCALE;
-
-    const lightX = ambientX + (cursorX - ambientX) * pointer.strength;
-    const lightY = ambientY + (cursorY - ambientY) * pointer.strength;
-
-    if (specularLightRef.value) {
-      specularLightRef.value.setAttribute('x', lightX.toFixed(1));
-      specularLightRef.value.setAttribute('y', lightY.toFixed(1));
-    }
-
-    if (glassEl) {
-      const glareX = 50 + Math.max(-28, Math.min(28, (lightX / 340) * 28));
-      const glareY = 18 + Math.max(-12, Math.min(18, (lightY / 310) * 14));
-      glassEl.style.setProperty('--glare-x', `${glareX.toFixed(1)}%`);
-      glassEl.style.setProperty('--glare-y', `${glareY.toFixed(1)}%`);
-    }
 
     for (let i = 0; i < blobs.length; i++) {
       const b = blobs[i];
@@ -281,13 +200,13 @@ onMounted(() => {
         const bothHero = !a.isSmall && !b.isSmall;
         const oneSmall = a.isSmall !== b.isSmall;
         const sumR = a.radius + b.radius;
-        const attractRange = sumR * 1.85;
-        const repelDist = sumR * (bothHero ? 1.14 : 0.98);
+        const attractRange = sumR * (bothHero ? 2.15 : 1.85);
+        const repelDist = sumR * (bothHero ? 0.72 : 0.94);
 
         if (dist < repelDist) {
           const overlap = (repelDist - dist) / repelDist;
-          const push = (bothHero ? 0.32 + overlap * 0.80 : 0.24 + overlap * 0.62) * clampedDt;
-          const glide = overlap * 0.16 * clampedDt;
+          const push = (bothHero ? 0.14 + overlap * 0.36 : 0.22 + overlap * 0.58) * clampedDt;
+          const glide = overlap * (bothHero ? 0.24 : 0.16) * clampedDt;
           const swirl = (i + j) % 2 === 0 ? 1 : -1;
 
           a.vx += (-nx * push - ny * glide * swirl) * a.mobility;
@@ -319,7 +238,7 @@ onMounted(() => {
           }
         } else if (dist < attractRange && !(a.escapeTimer > 0 && b.escapeTimer > 0)) {
           const t = 1 - (dist - repelDist) / (attractRange - repelDist);
-          const pullBase = bothHero ? 0.065 : oneSmall ? 0.14 : 0.11;
+          const pullBase = bothHero ? 0.12 : oneSmall ? 0.14 : 0.11;
           const pull = t * t * pullBase * clampedDt;
 
           a.vx += nx * pull * a.mobility;
@@ -338,10 +257,10 @@ onMounted(() => {
       const b = blobs[i];
       const escaping = b.escapeTimer > 0;
 
-      const wanderX = Math.cos(time * ((escaping ? 0.42 : 0.55) + i * 0.09) + b.breathPhase) * (escaping ? 0.032 : b.isSmall ? 0.145 : 0.095);
-      const wanderY = Math.sin(time * ((escaping ? 0.38 : 0.48) + i * 0.08) + b.breathPhase * 1.3) * (escaping ? 0.032 : b.isSmall ? 0.145 : 0.095);
+      const wanderX = Math.cos(time * ((escaping ? 0.42 : 0.55) + i * 0.09) + b.breathPhase) * (escaping ? 0.032 : b.isSmall ? 0.15 : 0.115);
+      const wanderY = Math.sin(time * ((escaping ? 0.38 : 0.48) + i * 0.08) + b.breathPhase * 1.3) * (escaping ? 0.032 : b.isSmall ? 0.15 : 0.115);
 
-      const centerPull = escaping ? 0.008 : b.isSmall ? 0.055 : 0.082;
+      const centerPull = escaping ? 0.008 : b.isSmall ? 0.045 : 0.045;
       b.vx += (wanderX - b.x * centerPull) * b.mobility * clampedDt;
       b.vy += (wanderY - b.y * centerPull) * b.mobility * clampedDt;
 
@@ -350,7 +269,7 @@ onMounted(() => {
       b.vy *= damping;
 
       const speed = Math.hypot(b.vx, b.vy);
-      const maxSpeed = escaping ? 0.58 : b.isSmall ? 0.34 : 0.22;
+      const maxSpeed = escaping ? 0.58 : b.isSmall ? 0.34 : 0.24;
       if (speed > maxSpeed) {
         const scale = maxSpeed / speed;
         b.vx *= scale;
@@ -360,9 +279,10 @@ onMounted(() => {
       b.x += b.vx * clampedDt;
       b.y += b.vy * clampedDt;
 
-      const margin = b.radius * 0.65;
-      const limitX = Math.max(0.22, aspectX * 0.5 - margin);
-      const limitY = Math.max(0.22, aspectY * 0.5 - margin);
+      const marginX = b.radius * 0.25;
+      const marginY = b.radius * 0.25;
+      const limitX = Math.max(0.28, aspectX * 0.56 - marginX);
+      const limitY = Math.max(0.28, aspectY * 0.56 - marginY);
 
       if (b.x < -limitX) {
         b.x = -limitX;
@@ -395,19 +315,21 @@ onMounted(() => {
 
       const scaleX = 1 + stretch;
       const scaleY = 1 / Math.sqrt(scaleX);
-      const transform = `translate(${cx.toFixed(2)}, ${cy.toFixed(2)}) rotate(${angleDeg.toFixed(2)}) scale(${scaleX.toFixed(4)}, ${scaleY.toFixed(4)})`;
+      const transform = `translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) rotate(${angleDeg.toFixed(1)}) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
+      const rStr = r.toFixed(1);
+      const auraRStr = (r * 1.15).toFixed(1);
 
       const blobEl = blobEls.get(b.id);
       if (blobEl) {
-        blobEl.setAttribute('rx', r.toFixed(2));
-        blobEl.setAttribute('ry', r.toFixed(2));
+        blobEl.setAttribute('rx', rStr);
+        blobEl.setAttribute('ry', rStr);
         blobEl.setAttribute('transform', transform);
       }
 
       const auraEl = auraEls.get(b.id);
       if (auraEl) {
-        auraEl.setAttribute('rx', (r * 1.15).toFixed(2));
-        auraEl.setAttribute('ry', (r * 1.15).toFixed(2));
+        auraEl.setAttribute('rx', auraRStr);
+        auraEl.setAttribute('ry', auraRStr);
         auraEl.setAttribute('transform', transform);
       }
     }
@@ -416,10 +338,12 @@ onMounted(() => {
   resizeStage();
   renderBlobs();
 
-  let lastTime = performance.now();
-  const startTime = lastTime;
-
   function tick(now: number): void {
+    if (isPageHidden || prefersReducedMotion) {
+      rafId = null;
+      return;
+    }
+
     const dt = (now - lastTime) / 1000;
     const elapsed = (now - startTime) / 1000;
     lastTime = now;
@@ -430,7 +354,7 @@ onMounted(() => {
     rafId = requestAnimationFrame(tick);
   }
 
-  rafId = requestAnimationFrame(tick);
+  startLoop();
 });
 
 onBeforeUnmount(() => {
@@ -462,19 +386,12 @@ onBeforeUnmount(() => {
       aria-hidden="true"
     >
       <defs>
-        <filter id="ambient-aura" filterUnits="userSpaceOnUse" x="-2500" y="-2500" width="5000" height="5000">
-          <feGaussianBlur stdDeviation="82" />
+        <filter id="ambient-aura" x="-60%" y="-60%" width="220%" height="220%">
+          <feGaussianBlur stdDeviation="72" />
         </filter>
 
-        <filter
-          id="liquid-goo"
-          filterUnits="userSpaceOnUse"
-          x="-2500"
-          y="-2500"
-          width="5000"
-          height="5000"
-        >
-          <feGaussianBlur in="SourceGraphic" stdDeviation="28" result="blur" />
+        <filter id="liquid-goo" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="26" result="blur" />
           <feColorMatrix
             in="blur"
             mode="matrix"
@@ -482,20 +399,7 @@ onBeforeUnmount(() => {
                     0 1 0 0 0
                     0 0 1 0 0
                     0 0 0 25 -9.2"
-            result="goo"
           />
-          <feSpecularLighting
-            in="blur"
-            surfaceScale="5.5"
-            specularConstant="0.58"
-            specularExponent="22"
-            lighting-color="#F4F5F7"
-            result="specOut"
-          >
-            <fePointLight ref="specularLightRef" x="-320" y="-240" z="290" />
-          </feSpecularLighting>
-          <feComposite in="specOut" in2="goo" operator="in" result="specClipped" />
-          <feBlend in="specClipped" in2="goo" mode="screen" />
         </filter>
 
         <!-- Brand radial gradients -->
@@ -543,122 +447,6 @@ onBeforeUnmount(() => {
           <stop offset="0%" stop-color="#7958B8" stop-opacity="0.30" />
           <stop offset="100%" stop-color="#7958B8" stop-opacity="0" />
         </radialGradient>
-
-        <!-- Optical glass pill clip & rim mask -->
-        <clipPath id="glass-pill-clip" clipPathUnits="userSpaceOnUse">
-          <rect ref="glassClipRectRef" x="-200" y="60" width="400" height="120" rx="22" ry="22" />
-        </clipPath>
-
-        <mask id="glass-rim-mask" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="3000" height="3000">
-          <rect x="-1500" y="-1500" width="3000" height="3000" fill="#000000" />
-          <rect
-            ref="glassRimOuterRef"
-            x="-200"
-            y="60"
-            width="400"
-            height="120"
-            rx="22"
-            ry="22"
-            fill="none"
-            stroke="#FFFFFF"
-            stroke-opacity="0.52"
-            stroke-width="26"
-          />
-          <rect
-            ref="glassRimInnerRef"
-            x="-200"
-            y="60"
-            width="400"
-            height="120"
-            rx="22"
-            ry="22"
-            fill="none"
-            stroke="#FFFFFF"
-            stroke-opacity="0.95"
-            stroke-width="10"
-          />
-        </mask>
-
-        <!-- Optical interior refraction -->
-        <filter
-          id="glass-refract"
-          ref="glassRefractFilterRef"
-          filterUnits="userSpaceOnUse"
-          x="-320"
-          y="-60"
-          width="640"
-          height="360"
-        >
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.0042 0.0074"
-            numOctaves="2"
-            seed="11"
-            result="glassCurve"
-          />
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="glassCurve"
-            scale="44"
-            xChannelSelector="R"
-            yChannelSelector="G"
-            result="bent"
-          />
-          <feGaussianBlur in="bent" stdDeviation="9" result="frosted" />
-          <feColorMatrix in="frosted" type="saturate" values="1.26" />
-        </filter>
-
-        <!-- Beveled rim refraction + subtle prism dispersion -->
-        <filter
-          id="glass-rim-refract"
-          ref="glassRimFilterRef"
-          filterUnits="userSpaceOnUse"
-          x="-320"
-          y="-60"
-          width="640"
-          height="360"
-        >
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.006 0.01"
-            numOctaves="2"
-            seed="19"
-            result="rimCurve"
-          />
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="rimCurve"
-            scale="62"
-            xChannelSelector="R"
-            yChannelSelector="G"
-            result="rimBent"
-          />
-          <feGaussianBlur in="rimBent" stdDeviation="3.2" result="rimSoft" />
-
-          <feOffset in="rimSoft" dx="-3.6" dy="-1.6" result="rShift" />
-          <feColorMatrix
-            in="rShift"
-            type="matrix"
-            values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"
-            result="rChan"
-          />
-          <feColorMatrix
-            in="rimSoft"
-            type="matrix"
-            values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"
-            result="gChan"
-          />
-          <feOffset in="rimSoft" dx="3.6" dy="1.6" result="bShift" />
-          <feColorMatrix
-            in="bShift"
-            type="matrix"
-            values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"
-            result="bChan"
-          />
-          <feBlend in="rChan" in2="gChan" mode="screen" result="rgChan" />
-          <feBlend in="rgChan" in2="bChan" mode="screen" result="prism" />
-          <feColorMatrix in="prism" type="saturate" values="1.34" />
-        </filter>
       </defs>
 
       <!-- Layer 1: Ambient glow -->
@@ -679,24 +467,6 @@ onBeforeUnmount(() => {
           :ref="(el) => setBlobEl(cfg.id, el)"
           :fill="cfg.fill"
         />
-      </g>
-
-      <!-- Layer 3: Optical glass refraction lens synced under the countdown -->
-      <g clip-path="url(#glass-pill-clip)">
-        <rect ref="glassOccluderRectRef" x="-200" y="60" width="400" height="120" fill="#000000" />
-        <g filter="url(#glass-refract)">
-          <g ref="glassInteriorScaleRef">
-            <use href="#aura-layer" opacity="0.88" />
-            <use href="#goo-layer" />
-          </g>
-        </g>
-        <g mask="url(#glass-rim-mask)">
-          <g filter="url(#glass-rim-refract)">
-            <g ref="glassRimScaleRef">
-              <use href="#goo-layer" />
-            </g>
-          </g>
-        </g>
       </g>
     </svg>
 
@@ -725,7 +495,6 @@ onBeforeUnmount(() => {
       </div>
 
       <section
-        ref="countdownGlassRef"
         class="countdown-glass"
         aria-label="Countdown to March 2, 2027"
         role="timer"
@@ -773,6 +542,7 @@ onBeforeUnmount(() => {
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
+  contain: strict;
 }
 
 .liquid-stage {
@@ -781,6 +551,7 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   display: block;
+  transform: translateZ(0);
 }
 
 .hero-overlay {
@@ -832,8 +603,6 @@ onBeforeUnmount(() => {
 }
 
 .countdown-glass {
-  --glare-x: 50%;
-  --glare-y: 18%;
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -843,7 +612,7 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   background:
     radial-gradient(
-      140% 120% at var(--glare-x) var(--glare-y),
+      140% 120% at 50% 18%,
       rgba(255, 255, 255, 0.16),
       rgba(255, 255, 255, 0.03) 55%,
       rgba(15, 21, 58, 0.14) 100%
