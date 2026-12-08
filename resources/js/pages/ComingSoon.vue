@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
-import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import BESTCJ_signature_white from '../../images/BEST_logomark.png';
 
 interface BlobConfig {
   id: number;
@@ -27,22 +28,13 @@ interface BlobRuntime extends BlobConfig {
 
 const TARGET_DATE = new Date('2027-03-02T00:00:00+02:00').getTime();
 
-const DEFAULT_TUNING = {
-  gooBlur: 26,
-  gooAlphaGain: 25,
-  auraBlur: 72,
-  auraOpacity: 1,
-  sizeScale: 1,
-  speedScale: 1,
-  turnRate: 1.45,
-};
+const TEXT_OPACITY = 0.72;
+const AURA_OPACITY = 1;
+const SIZE_SCALE = 1;
+const SPEED_SCALE = 1;
+const TURN_RATE = 1.45;
 
-const panelOpen = ref(false);
-const tuning = reactive({ ...DEFAULT_TUNING });
-
-function resetTuning(): void {
-  Object.assign(tuning, DEFAULT_TUNING);
-}
+const entered = ref(false);
 
 const countdown = reactive({
   days: '00',
@@ -84,37 +76,44 @@ function setBlobEl(id: number, el: unknown): void {
 }
 
 const stageSvgRef = ref<SVGSVGElement | null>(null);
-const auraBlurRef = ref<SVGFEGaussianBlurElement | null>(null);
-const gooBlurRef = ref<SVGFEGaussianBlurElement | null>(null);
-const gooMatrixRef = ref<SVGFEColorMatrixElement | null>(null);
+const wordmarkPlaceholderRef = ref<HTMLElement | null>(null);
+const regPlaceholderRef = ref<HTMLElement | null>(null);
+
+const wmLayout = reactive({
+  ready: false,
+  textX: 0,
+  textY: -40,
+  fontSize: 120,
+  letterSpacing: -4.8,
+  strokeWidth: 1.6,
+  regCx: 260,
+  regCy: -72,
+  regR: 18,
+  regFontSize: 18,
+  regStrokeWidth: 1.5,
+  boundsX: -360,
+  boundsY: -140,
+  boundsW: 720,
+  boundsH: 200,
+});
+
+const wordmarkRefractTransform = computed(() => {
+  const cx = wmLayout.boundsX + wmLayout.boundsW * 0.5;
+  const cy = wmLayout.boundsY + wmLayout.boundsH * 0.5;
+  return `translate(${cx.toFixed(1)} ${cy.toFixed(1)}) scale(1.06) translate(${(-cx).toFixed(1)} ${(-cy).toFixed(1)})`;
+});
+
+const textGlassFillOpacity = computed(() => 0.22 + TEXT_OPACITY * 0.78);
+const textGlassGlareOpacity = computed(() => 0.25 + TEXT_OPACITY * 0.75);
+const textSolidVeilOpacity = computed(() => Math.max(0, (TEXT_OPACITY - 0.35) * 0.92));
+const textRimOpacity = computed(() => 0.45 + TEXT_OPACITY * 0.55);
 
 let countdownTimer: number | null = null;
 let rafId: number | null = null;
+let enterRaf1: number | null = null;
+let enterRaf2: number | null = null;
 let resizeObserver: ResizeObserver | null = null;
 let cleanupEvents: (() => void) | null = null;
-
-function syncFilterAttributes(): void {
-  if (auraBlurRef.value) {
-    auraBlurRef.value.setAttribute('stdDeviation', String(tuning.auraBlur));
-  }
-  if (gooBlurRef.value) {
-    gooBlurRef.value.setAttribute('stdDeviation', String(tuning.gooBlur));
-  }
-  if (gooMatrixRef.value) {
-    gooMatrixRef.value.setAttribute(
-      'values',
-      `1 0 0 0 0
-       0 1 0 0 0
-       0 0 1 0 0
-       0 0 0 ${tuning.gooAlphaGain} -9.2`,
-    );
-  }
-}
-
-watch(
-  () => [tuning.auraBlur, tuning.gooBlur, tuning.gooAlphaGain],
-  syncFilterAttributes,
-);
 
 function pad2(n: number): string {
   return String(Math.max(0, Math.floor(n))).padStart(2, '0');
@@ -134,8 +133,18 @@ function shortestAngleDiffDeg(fromDeg: number, toDeg: number): number {
   return ((toDeg - fromDeg + 540) % 360) - 180;
 }
 
+function triggerEntrance(): void {
+  if (enterRaf1 !== null) cancelAnimationFrame(enterRaf1);
+  if (enterRaf2 !== null) cancelAnimationFrame(enterRaf2);
+  entered.value = false;
+  enterRaf1 = requestAnimationFrame(() => {
+    enterRaf2 = requestAnimationFrame(() => {
+      entered.value = true;
+    });
+  });
+}
+
 onMounted(() => {
-  syncFilterAttributes();
   updateCountdown();
   countdownTimer = window.setInterval(updateCountdown, 1000);
 
@@ -157,7 +166,7 @@ onMounted(() => {
     const isSmall = cfg.baseRadius < 0.10;
     return {
       ...cfg,
-      radius: cfg.baseRadius * tuning.sizeScale,
+      radius: cfg.baseRadius * SIZE_SCALE,
       isSmall,
       ejectCooldown: isSmall ? 0.8 + (idx % 6) * 0.85 : 0,
       escapeTimer: 0,
@@ -165,6 +174,57 @@ onMounted(() => {
       visualStretch: 0,
     };
   });
+
+  function syncWordmarkLayout(): void {
+    const textEl = wordmarkPlaceholderRef.value;
+    const regEl = regPlaceholderRef.value;
+    if (!textEl || !regEl) return;
+
+    const minDim = Math.max(1, Math.min(viewWidth, viewHeight));
+    const pxToSvg = UNIT_SCALE / minDim;
+
+    const textRect = textEl.getBoundingClientRect();
+    const regRect = regEl.getBoundingClientRect();
+    if (textRect.width <= 0 || textRect.height <= 0) return;
+
+    const computedStyle = window.getComputedStyle(textEl);
+    const fontSizePx = parseFloat(computedStyle.fontSize) || 72;
+    const letterSpacingPx =
+      computedStyle.letterSpacing && computedStyle.letterSpacing !== 'normal'
+        ? parseFloat(computedStyle.letterSpacing)
+        : -0.04 * fontSizePx;
+
+    const textCenterX = (textRect.left + textRect.width * 0.5 - viewWidth * 0.5) * pxToSvg;
+    const textCenterY = (textRect.top + textRect.height * 0.5 - viewHeight * 0.5) * pxToSvg;
+
+    const regCenterX = (regRect.left + regRect.width * 0.5 - viewWidth * 0.5) * pxToSvg;
+    const regCenterY = (regRect.top + regRect.height * 0.5 - viewHeight * 0.5) * pxToSvg;
+    const regRadius = Math.max(6, regRect.width * 0.5 * pxToSvg);
+
+    const minX = Math.min(textRect.left, regRect.left);
+    const maxX = Math.max(textRect.right, regRect.right);
+    const minY = Math.min(textRect.top, regRect.top);
+    const maxY = Math.max(textRect.bottom, regRect.bottom);
+    const pad = 24 * pxToSvg;
+
+    wmLayout.textX = textCenterX;
+    wmLayout.textY = textCenterY;
+    wmLayout.fontSize = fontSizePx * pxToSvg;
+    wmLayout.letterSpacing = letterSpacingPx * pxToSvg;
+    wmLayout.strokeWidth = Math.max(1.1, 1.35 * pxToSvg);
+
+    wmLayout.regCx = regCenterX;
+    wmLayout.regCy = regCenterY;
+    wmLayout.regR = regRadius;
+    wmLayout.regFontSize = regRadius * 1.12;
+    wmLayout.regStrokeWidth = Math.max(1.0, 1.25 * pxToSvg);
+
+    wmLayout.boundsX = (minX - viewWidth * 0.5) * pxToSvg - pad;
+    wmLayout.boundsY = (minY - viewHeight * 0.5) * pxToSvg - pad;
+    wmLayout.boundsW = (maxX - minX) * pxToSvg + pad * 2;
+    wmLayout.boundsH = (maxY - minY) * pxToSvg + pad * 2;
+    wmLayout.ready = true;
+  }
 
   function resizeStage(): void {
     viewWidth = window.innerWidth || 1280;
@@ -178,6 +238,8 @@ onMounted(() => {
       'viewBox',
       `${(-vbWidth * 0.5).toFixed(2)} ${(-vbHeight * 0.5).toFixed(2)} ${vbWidth.toFixed(2)} ${vbHeight.toFixed(2)}`,
     );
+
+    syncWordmarkLayout();
   }
 
   let lastTime = performance.now();
@@ -221,6 +283,15 @@ onMounted(() => {
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => resizeStage());
     resizeObserver.observe(stageSvg);
+    if (wordmarkPlaceholderRef.value) {
+      resizeObserver.observe(wordmarkPlaceholderRef.value);
+    }
+  }
+
+  if (typeof document !== 'undefined' && 'fonts' in document) {
+    document.fonts.ready.then(() => {
+      syncWordmarkLayout();
+    });
   }
 
   cleanupEvents = () => {
@@ -231,8 +302,8 @@ onMounted(() => {
 
   function updatePhysics(time: number, dt: number): void {
     const clampedDt = Math.min(dt, 0.05);
-    const speedMult = tuning.speedScale;
-    const sizeMult = tuning.sizeScale;
+    const speedMult = SPEED_SCALE;
+    const sizeMult = SIZE_SCALE;
 
     for (let i = 0; i < blobs.length; i++) {
       const b = blobs[i];
@@ -376,7 +447,7 @@ onMounted(() => {
 
       if (currentSpeed > minTurnSpeed) {
         const targetAngleDeg = (Math.atan2(b.vy, b.vx) * 180) / Math.PI;
-        const turnRate = b.isSmall ? 7.5 : tuning.turnRate;
+        const turnRate = b.isSmall ? 7.5 : TURN_RATE;
         const angleLerp = 1 - Math.exp(-turnRate * clampedDt);
         b.visualAngleDeg += shortestAngleDiffDeg(b.visualAngleDeg, targetAngleDeg) * angleLerp;
       }
@@ -414,6 +485,7 @@ onMounted(() => {
 
   resizeStage();
   renderBlobs();
+  triggerEntrance();
 
   function tick(now: number): void {
     if (isPageHidden || prefersReducedMotion) {
@@ -437,6 +509,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   if (countdownTimer !== null) clearInterval(countdownTimer);
   if (rafId !== null) cancelAnimationFrame(rafId);
+  if (enterRaf1 !== null) cancelAnimationFrame(enterRaf1);
+  if (enterRaf2 !== null) cancelAnimationFrame(enterRaf2);
   if (resizeObserver) resizeObserver.disconnect();
   if (cleanupEvents) cleanupEvents();
 });
@@ -453,7 +527,21 @@ onBeforeUnmount(() => {
     <link href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600,700&display=swap" rel="stylesheet" />
   </Head>
 
-  <div class="coming-soon-root">
+  <div class="coming-soon-root" :class="{ 'is-entered': entered }">
+    <!-- Top Navbar -->
+    <header class="top-navbar" aria-label="Primary navigation">
+      <a
+        href="https://bestcj.ro"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="brand-pill"
+        aria-label="BEST Cluj-Napoca"
+      >
+        <img :src="BESTCJ_signature_white" alt="BEST Cluj-Napoca" class="brand-logo" />
+      </a>
+    </header>
+
+    <!-- Liquid Blob + Liquid Glass Wordmark SVG Stage -->
     <svg
       ref="stageSvgRef"
       class="liquid-stage"
@@ -464,13 +552,12 @@ onBeforeUnmount(() => {
     >
       <defs>
         <filter id="ambient-aura" x="-60%" y="-60%" width="220%" height="220%">
-          <feGaussianBlur ref="auraBlurRef" stdDeviation="72" />
+          <feGaussianBlur stdDeviation="72" />
         </filter>
 
         <filter id="liquid-goo" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
-          <feGaussianBlur ref="gooBlurRef" in="SourceGraphic" stdDeviation="26" result="blur" />
+          <feGaussianBlur in="SourceGraphic" stdDeviation="26" result="blur" />
           <feColorMatrix
-            ref="gooMatrixRef"
             in="blur"
             mode="matrix"
             values="1 0 0 0 0
@@ -479,6 +566,49 @@ onBeforeUnmount(() => {
                     0 0 0 25 -9.2"
           />
         </filter>
+
+        <filter id="wordmark-frost" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="9" result="frosted" />
+          <feColorMatrix in="frosted" type="saturate" values="1.45" />
+        </filter>
+
+        <filter id="reg-r-shadow" x="-30%" y="-30%" width="160%" height="160%">
+          <feDropShadow dx="0" dy="1" stdDeviation="1.6" flood-color="#050817" flood-opacity="0.55" />
+        </filter>
+
+        <!-- Liquid glass wordmark clip path (letterforms + circular ® disc) -->
+        <clipPath id="wordmark-clip">
+          <text
+            :x="wmLayout.textX"
+            :y="wmLayout.textY"
+            text-anchor="middle"
+            dominant-baseline="central"
+            font-family="'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif"
+            font-weight="700"
+            :font-size="wmLayout.fontSize"
+            :letter-spacing="wmLayout.letterSpacing"
+          >JOBSHOP</text>
+          <circle :cx="wmLayout.regCx" :cy="wmLayout.regCy" :r="wmLayout.regR" />
+        </clipPath>
+
+        <!-- Liquid glass wordmark sheen, overhead glare, and bevel rim -->
+        <linearGradient id="wm-glass-fill" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.56" />
+          <stop offset="46%" stop-color="#EEF2FF" stop-opacity="0.28" />
+          <stop offset="100%" stop-color="#C9D4FF" stop-opacity="0.34" />
+        </linearGradient>
+
+        <radialGradient id="wm-glass-glare" cx="50%" cy="14%" r="76%">
+          <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.62" />
+          <stop offset="52%" stop-color="#FFFFFF" stop-opacity="0.16" />
+          <stop offset="100%" stop-color="#0F153A" stop-opacity="0.12" />
+        </radialGradient>
+
+        <linearGradient id="wm-rim-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92" />
+          <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.46" />
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.72" />
+        </linearGradient>
 
         <!-- Brand radial gradients -->
         <radialGradient id="grad-indigo" cx="38%" cy="35%" r="68%">
@@ -528,7 +658,7 @@ onBeforeUnmount(() => {
       </defs>
 
       <!-- Layer 1: Ambient glow -->
-      <g id="aura-layer" filter="url(#ambient-aura)" :style="{ opacity: tuning.auraOpacity }">
+      <g id="aura-layer" filter="url(#ambient-aura)" :style="{ opacity: AURA_OPACITY }">
         <ellipse
           v-for="cfg in blobConfigs"
           :key="'aura-' + cfg.id"
@@ -546,30 +676,91 @@ onBeforeUnmount(() => {
           :fill="cfg.fill"
         />
       </g>
+
+      <!-- Layer 3: Liquid glass JOBSHOP® wordmark & circular ® disc -->
+      <g
+        v-show="wmLayout.ready"
+        class="svg-wordmark-group"
+        :class="{ 'is-visible': entered && wmLayout.ready }"
+      >
+        <g clip-path="url(#wordmark-clip)">
+          <g :transform="wordmarkRefractTransform" filter="url(#wordmark-frost)">
+            <use href="#goo-layer" />
+          </g>
+          <rect
+            :x="wmLayout.boundsX"
+            :y="wmLayout.boundsY"
+            :width="wmLayout.boundsW"
+            :height="wmLayout.boundsH"
+            fill="url(#wm-glass-fill)"
+            :opacity="textGlassFillOpacity"
+          />
+          <rect
+            :x="wmLayout.boundsX"
+            :y="wmLayout.boundsY"
+            :width="wmLayout.boundsW"
+            :height="wmLayout.boundsH"
+            fill="url(#wm-glass-glare)"
+            :opacity="textGlassGlareOpacity"
+          />
+          <rect
+            :x="wmLayout.boundsX"
+            :y="wmLayout.boundsY"
+            :width="wmLayout.boundsW"
+            :height="wmLayout.boundsH"
+            fill="#FFFFFF"
+            :opacity="textSolidVeilOpacity"
+          />
+        </g>
+
+        <!-- Crisp glass bevel rims + R glyph -->
+        <text
+          :x="wmLayout.textX"
+          :y="wmLayout.textY"
+          text-anchor="middle"
+          dominant-baseline="central"
+          font-family="'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif"
+          font-weight="700"
+          :font-size="wmLayout.fontSize"
+          :letter-spacing="wmLayout.letterSpacing"
+          fill="none"
+          stroke="url(#wm-rim-grad)"
+          :stroke-width="wmLayout.strokeWidth"
+          :opacity="textRimOpacity"
+        >JOBSHOP</text>
+
+        <circle
+          :cx="wmLayout.regCx"
+          :cy="wmLayout.regCy"
+          :r="wmLayout.regR"
+          fill="none"
+          stroke="url(#wm-rim-grad)"
+          :stroke-width="wmLayout.regStrokeWidth"
+          :opacity="textRimOpacity"
+        />
+
+        <text
+          :x="wmLayout.regCx"
+          :y="wmLayout.regCy"
+          text-anchor="middle"
+          dominant-baseline="central"
+          font-family="'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif"
+          font-weight="700"
+          :font-size="wmLayout.regFontSize"
+          fill="#FFFFFF"
+          filter="url(#reg-r-shadow)"
+          :opacity="0.72 + TEXT_OPACITY * 0.28"
+        >R</text>
+      </g>
     </svg>
 
-    <!-- Foreground Wordmark + Glassmorphism Countdown -->
+    <!-- Foreground Semantic Layout + Glassmorphism Countdown -->
     <main class="hero-overlay" aria-label="JOBSHOP Brand Title">
       <div class="wordmark-lockup">
-        <h1 class="jobshop-wordmark">JOBSHOP</h1>
-        <svg
-          class="reg-mark"
-          viewBox="0 0 36 36"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          aria-label="Registered trademark"
-        >
-          <circle cx="18" cy="18" r="15.5" stroke="#F4F5F7" stroke-width="2.6" />
-          <text
-            x="18"
-            y="23.5"
-            text-anchor="middle"
-            fill="#F4F5F7"
-            font-family="Space Grotesk, sans-serif"
-            font-weight="700"
-            font-size="16.5"
-          >R</text>
-        </svg>
+        <h1 ref="wordmarkPlaceholderRef" class="jobshop-wordmark-sizer">
+          JOBSHOP<span class="sr-only">®</span>
+        </h1>
+        <span ref="regPlaceholderRef" class="reg-mark-sizer" aria-hidden="true"></span>
       </div>
 
       <section
@@ -577,108 +768,94 @@ onBeforeUnmount(() => {
         aria-label="Countdown to March 2, 2027"
         role="timer"
       >
-        <div class="countdown-unit">
+        <div class="countdown-unit" style="--unit-index: 0">
           <span class="countdown-value">{{ countdown.days }}</span>
           <span class="countdown-label">Days</span>
         </div>
 
         <span class="countdown-divider" aria-hidden="true"></span>
 
-        <div class="countdown-unit">
+        <div class="countdown-unit" style="--unit-index: 1">
           <span class="countdown-value">{{ countdown.hours }}</span>
           <span class="countdown-label">Hours</span>
         </div>
 
         <span class="countdown-divider" aria-hidden="true"></span>
 
-        <div class="countdown-unit">
+        <div class="countdown-unit" style="--unit-index: 2">
           <span class="countdown-value">{{ countdown.minutes }}</span>
           <span class="countdown-label">Min</span>
         </div>
 
         <span class="countdown-divider" aria-hidden="true"></span>
 
-        <div class="countdown-unit">
+        <div class="countdown-unit" style="--unit-index: 3">
           <span class="countdown-value">{{ countdown.seconds }}</span>
           <span class="countdown-label">Sec</span>
         </div>
       </section>
     </main>
 
-    <!-- Live Blob Tuner -->
-    <aside class="tuner-wrap" aria-label="Blob property controls">
-      <button
-        type="button"
-        class="tuner-toggle"
-        :aria-expanded="panelOpen"
-        @click="panelOpen = !panelOpen"
+    <!-- Bottom Social Bar -->
+    <nav class="social-bar" aria-label="Social media links">
+      <a
+        href="https://www.instagram.com/best_clujnapoca"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="social-link"
+        aria-label="Instagram"
       >
-        {{ panelOpen ? 'Hide Tuner' : 'Tune Blobs' }}
-      </button>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2.5" y="2.5" width="19" height="19" rx="5" />
+          <circle cx="12" cy="12" r="4.2" />
+          <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+        </svg>
+      </a>
 
-      <div v-if="panelOpen" class="tuner-panel">
-        <div class="tuner-header">
-          <span class="tuner-title">Blob Tuner</span>
-          <button type="button" class="tuner-reset" @click="resetTuning">Reset</button>
-        </div>
+      <span class="social-divider" aria-hidden="true"></span>
 
-        <label class="tuner-row">
-          <span class="tuner-meta">
-            <span>Goo Blur</span>
-            <span>{{ tuning.gooBlur }}</span>
-          </span>
-          <input v-model.number="tuning.gooBlur" type="range" min="10" max="48" step="1" />
-        </label>
+      <a
+        href="https://www.facebook.com/BESTcluj"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="social-link"
+        aria-label="Facebook"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+        </svg>
+      </a>
 
-        <label class="tuner-row">
-          <span class="tuner-meta">
-            <span>Goo Contrast</span>
-            <span>{{ tuning.gooAlphaGain }}</span>
-          </span>
-          <input v-model.number="tuning.gooAlphaGain" type="range" min="14" max="40" step="0.5" />
-        </label>
+      <span class="social-divider" aria-hidden="true"></span>
 
-        <label class="tuner-row">
-          <span class="tuner-meta">
-            <span>Aura Blur</span>
-            <span>{{ tuning.auraBlur }}</span>
-          </span>
-          <input v-model.number="tuning.auraBlur" type="range" min="25" max="130" step="2" />
-        </label>
+      <a
+        href="https://www.linkedin.com/company/best-cluj-napoca/"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="social-link"
+        aria-label="LinkedIn"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6z" />
+          <rect x="2" y="9" width="4" height="12" />
+          <circle cx="4" cy="4" r="2" />
+        </svg>
+      </a>
 
-        <label class="tuner-row">
-          <span class="tuner-meta">
-            <span>Aura Opacity</span>
-            <span>{{ tuning.auraOpacity.toFixed(2) }}</span>
-          </span>
-          <input v-model.number="tuning.auraOpacity" type="range" min="0" max="1.5" step="0.05" />
-        </label>
+      <span class="social-divider" aria-hidden="true"></span>
 
-        <label class="tuner-row">
-          <span class="tuner-meta">
-            <span>Blob Size</span>
-            <span>{{ tuning.sizeScale.toFixed(2) }}x</span>
-          </span>
-          <input v-model.number="tuning.sizeScale" type="range" min="0.6" max="1.5" step="0.05" />
-        </label>
-
-        <label class="tuner-row">
-          <span class="tuner-meta">
-            <span>Drift Speed</span>
-            <span>{{ tuning.speedScale.toFixed(2) }}x</span>
-          </span>
-          <input v-model.number="tuning.speedScale" type="range" min="0.2" max="2" step="0.05" />
-        </label>
-
-        <label class="tuner-row">
-          <span class="tuner-meta">
-            <span>Turn Smoothness</span>
-            <span>{{ tuning.turnRate.toFixed(2) }}</span>
-          </span>
-          <input v-model.number="tuning.turnRate" type="range" min="0.3" max="4" step="0.05" />
-        </label>
-      </div>
-    </aside>
+      <a
+        href="https://www.tiktok.com/@best.clujnapoca"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="social-link"
+        aria-label="TikTok"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" />
+        </svg>
+      </a>
+    </nav>
   </div>
 </template>
 
@@ -698,15 +875,115 @@ onBeforeUnmount(() => {
   contain: strict;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Top Navbar */
+.top-navbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(16px, 2.8vw, 28px) clamp(18px, 3.4vw, 36px);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-10px);
+  transition:
+    opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.1s,
+    transform 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.1s;
+}
+
+.coming-soon-root.is-entered .top-navbar {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.brand-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background:
+    radial-gradient(
+      140% 120% at 50% 15%,
+      rgba(255, 255, 255, 0.16),
+      rgba(255, 255, 255, 0.03) 60%,
+      rgba(15, 21, 58, 0.16) 100%
+    );
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 10px 26px rgba(0, 0, 0, 0.36);
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.brand-pill:hover,
+.brand-pill:focus-visible {
+  border-color: rgba(255, 255, 255, 0.34);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.brand-logo {
+  display: block;
+  height: clamp(20px, 6.5vw, 50px);
+  width: auto;
+  object-fit: contain;
+}
+
+/* Liquid Stage */
 .liquid-stage {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
-  transform: translateZ(0);
+  opacity: 0;
+  transform: scale(1.04) translateZ(0);
+  transition:
+    opacity 1.35s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 1.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.coming-soon-root.is-entered .liquid-stage {
+  opacity: 1;
+  transform: scale(1) translateZ(0);
+}
+
+.svg-wordmark-group {
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.16s,
+    transform 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.16s;
+}
+
+.svg-wordmark-group.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Foreground Layout */
 .hero-overlay {
   position: relative;
   z-index: 2;
@@ -726,42 +1003,39 @@ onBeforeUnmount(() => {
   max-width: 100%;
 }
 
-.jobshop-wordmark {
+/* Invisible semantic sizers that anchor the SVG liquid glass glyphs */
+.jobshop-wordmark-sizer {
   margin: 0;
   font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
   font-weight: 700;
-  font-size: clamp(3.1rem, 11.5vw, 9.5rem);
+  font-size: clamp(4rem, 15vw, 9.5rem);
   line-height: 0.92;
   letter-spacing: -0.04em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: rgba(255, 255, 255, 0.24);
-  -webkit-text-stroke: 1.25px rgba(255, 255, 255, 0.52);
-  text-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.22),
-    0 10px 34px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(10px) saturate(135%);
-  -webkit-backdrop-filter: blur(10px) saturate(135%);
-  border-radius: 12px;
-  padding: 0.04em 0.06em;
+  opacity: 0;
+  pointer-events: none;
 }
 
-.reg-mark {
-  width: clamp(18px, 2.8vw, 38px);
-  height: clamp(18px, 2.8vw, 38px);
-  margin-left: 0.08em;
-  margin-top: 0.08em;
-  opacity: 0.78;
+.reg-mark-sizer {
+  display: inline-block;
+  width: clamp(20px, 2.9vw, 40px);
+  height: clamp(20px, 2.9vw, 40px);
+  margin-left: 0.12em;
+  margin-top: 0.06em;
   flex-shrink: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
+/* Countdown Glass Pill */
 .countdown-glass {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: clamp(10px, 2.4vw, 28px);
-  padding: clamp(12px, 2vw, 20px) clamp(18px, 3.6vw, 40px);
+  padding: clamp(18px, 2vw, 26px) clamp(18px, 3.6vw, 40px);
   border-radius: 999px;
   background:
     radial-gradient(
@@ -779,6 +1053,16 @@ onBeforeUnmount(() => {
     0 16px 40px rgba(0, 0, 0, 0.42);
   font-family: 'Switzer', -apple-system, BlinkMacSystemFont, sans-serif;
   max-width: 100%;
+  opacity: 0;
+  transform: translateY(18px) scale(0.97);
+  transition:
+    opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.28s,
+    transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.28s;
+}
+
+.coming-soon-root.is-entered .countdown-glass {
+  opacity: 1;
+  transform: translateY(0) scale(1);
 }
 
 .countdown-unit {
@@ -786,12 +1070,22 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
   min-width: clamp(38px, 6.5vw, 68px);
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1) calc(0.38s + var(--unit-index, 0) * 0.07s),
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) calc(0.38s + var(--unit-index, 0) * 0.07s);
+}
+
+.coming-soon-root.is-entered .countdown-unit {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .countdown-value {
   font-family: 'Switzer', -apple-system, BlinkMacSystemFont, sans-serif;
   font-weight: 600;
-  font-size: clamp(1.25rem, 3.4vw, 2.5rem);
+  font-size: clamp(1rem, 6vw, 2.5rem);
   line-height: 1.05;
   letter-spacing: -0.03em;
   color: rgba(255, 255, 255, 0.94);
@@ -821,102 +1115,73 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 
-.tuner-wrap {
+/* Bottom Social Bar */
+.social-bar {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-  font-family: 'Switzer', -apple-system, BlinkMacSystemFont, sans-serif;
-}
-
-.tuner-toggle {
-  cursor: pointer;
-  padding: 7px 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(12, 16, 36, 0.72);
-  color: rgba(255, 255, 255, 0.88);
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-
-.tuner-toggle:hover {
-  border-color: rgba(255, 255, 255, 0.36);
-  background: rgba(20, 26, 56, 0.84);
-}
-
-.tuner-panel {
-  width: min(264px, calc(100vw - 32px));
-  padding: 12px 14px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(10, 14, 30, 0.82);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  color: rgba(255, 255, 255, 0.9);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-}
-
-.tuner-header {
-  display: flex;
+  left: 50%;
+  bottom: clamp(16px, 3vh, 28px);
+  z-index: 6;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  padding-bottom: 4px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.tuner-title {
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.tuner-reset {
-  cursor: pointer;
-  padding: 2px 8px;
+  gap: 6px;
+  padding: 8px 14px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.82);
-  font-size: 0.7rem;
+  background:
+    radial-gradient(
+      140% 120% at 50% 15%,
+      rgba(255, 255, 255, 0.15),
+      rgba(255, 255, 255, 0.03) 60%,
+      rgba(15, 21, 58, 0.16) 100%
+    );
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 12px 30px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transform: translate(-50%, 14px);
+  transition:
+    opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.44s,
+    transform 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.44s;
 }
 
-.tuner-reset:hover {
-  background: rgba(255, 255, 255, 0.14);
+.coming-soon-root.is-entered .social-bar {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 
-.tuner-row {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  cursor: pointer;
+.social-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.8);
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    transform 0.2s ease;
 }
 
-.tuner-meta {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.78);
-  font-variant-numeric: tabular-nums;
+.social-link svg {
+  width: 17px;
+  height: 17px;
 }
 
-.tuner-row input[type='range'] {
-  width: 100%;
-  accent-color: #3e5bff;
-  cursor: pointer;
-  margin: 0;
+.social-link:hover,
+.social-link:focus-visible {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.12);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.social-divider {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.16);
 }
 
 @media (max-width: 420px) {
@@ -927,6 +1192,23 @@ onBeforeUnmount(() => {
 
   .countdown-unit {
     min-width: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top-navbar,
+  .liquid-stage,
+  .svg-wordmark-group,
+  .countdown-glass,
+  .countdown-unit,
+  .social-bar {
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .social-bar {
+    transform: translateX(-50%) !important;
   }
 }
 </style>
