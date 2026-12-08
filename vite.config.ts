@@ -1,3 +1,4 @@
+import { fileURLToPath, URL } from 'node:url';
 import inertia from '@inertiajs/vite';
 import { wayfinder } from '@laravel/vite-plugin-wayfinder';
 import tailwindcss from '@tailwindcss/vite';
@@ -7,30 +8,46 @@ import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
 export default defineConfig({
-    plugins: lazyPlugins(() => [
-        laravel({
-            input: ['resources/css/app.css', 'resources/js/app.ts'],
-            refresh: true,
-            fonts: [
-                bunny('Instrument Sans', {
-                    weights: [400, 500, 600],
-                }),
-            ],
-        }),
-        inertia(),
-        tailwindcss(),
-        vue({
-            template: {
-                transformAssetUrls: {
-                    base: null,
-                    includeAbsolute: false,
+    plugins: lazyPlugins(() => {
+        const isTest = process.env.VITEST === 'true';
+
+        return [
+            ...(!isTest
+                ? [
+                      laravel({
+                          input: [
+                              'resources/css/app.css',
+                              'resources/js/app.ts',
+                          ],
+                          refresh: true,
+                          fonts: [
+                              bunny('Instrument Sans', {
+                                  weights: [400, 500, 600],
+                              }),
+                          ],
+                      }),
+                      inertia(),
+                      wayfinder({
+                          formVariants: true,
+                      }),
+                  ]
+                : []),
+            tailwindcss(),
+            vue({
+                template: {
+                    transformAssetUrls: {
+                        base: null,
+                        includeAbsolute: false,
+                    },
                 },
-            },
-        }),
-        wayfinder({
-            formVariants: true,
-        }),
-    ]),
+            }),
+        ];
+    }),
+    resolve: {
+        alias: {
+            '@': fileURLToPath(new URL('./resources/js', import.meta.url)),
+        },
+    },
     test: {
         environment: 'jsdom',
     },
