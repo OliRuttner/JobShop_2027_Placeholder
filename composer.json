@@ -65,7 +65,8 @@
             "Composer\\Config::disableProcessTimeout",
             "npm run check",
             "npm run types:check",
-            "@test"
+            "@test",
+            "npm run test"
         ],
         "types:check": [
             "phpstan analyse --memory-limit=512M"

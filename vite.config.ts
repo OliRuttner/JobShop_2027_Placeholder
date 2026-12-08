@@ -31,6 +31,9 @@ export default defineConfig({
             formVariants: true,
         }),
     ]),
+    test: {
+        environment: 'jsdom',
+    },
     server: {
         watch: {
             ignored: [
