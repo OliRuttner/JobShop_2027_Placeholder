@@ -19,8 +19,8 @@ const { getInitials } = useInitials();
 const displayName = computed(() => props.user?.name ?? 'Guest');
 const displayEmail = computed(() => props.user?.email ?? '');
 
-const showAvatar = computed(
-    () => Boolean(props.user?.avatar && props.user.avatar !== ''),
+const showAvatar = computed(() =>
+    Boolean(props.user?.avatar && props.user.avatar !== ''),
 );
 </script>
 
