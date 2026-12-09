@@ -13,8 +13,9 @@ interface BlobConfig {
     mobility: number;
     breathFreq: number;
     breathPhase: number;
-    fill: string;
-    auraFill: string;
+    coreColor: [number, number, number];
+    edgeColor: [number, number, number];
+    auraColor: [number, number, number];
 }
 
 interface BlobRuntime extends BlobConfig {
@@ -30,9 +31,9 @@ interface BlobRuntime extends BlobConfig {
 const TARGET_DATE = new Date('2027-03-02T00:00:00+02:00').getTime();
 
 const TEXT_OPACITY = 0.72;
-const AURA_OPACITY = 1;
+const AURA_OPACITY = 1.0;
 const SIZE_SCALE = 1.04;
-const SPEED_SCALE = 1;
+const SPEED_SCALE = 1.0;
 const TURN_RATE = 1.45;
 
 const entered = ref(false);
@@ -43,6 +44,30 @@ const countdown = reactive({
     minutes: '00',
     seconds: '00',
 });
+
+// Brand palette colors normalized to [0..1]
+const PALETTE = {
+    indigo: {
+        core: [0.243, 0.357, 1.0] as [number, number, number], // #3E5BFF
+        edge: [0.078, 0.161, 0.722] as [number, number, number], // #1429B8
+        aura: [0.041, 0.078, 0.3] as [number, number, number], // #2342FF @ 0.30
+    },
+    rose: {
+        core: [0.922, 0.396, 0.635] as [number, number, number], // #EB65A2
+        edge: [0.604, 0.149, 0.365] as [number, number, number], // #9A265D
+        aura: [0.235, 0.078, 0.149] as [number, number, number], // #D64788 @ 0.28
+    },
+    lilac: {
+        core: [0.608, 0.482, 0.847] as [number, number, number], // #9B7BD8
+        edge: [0.302, 0.204, 0.502] as [number, number, number], // #4D3480
+        aura: [0.128, 0.093, 0.195] as [number, number, number], // #7958B8 @ 0.27
+    },
+    prussian: {
+        core: [0.137, 0.259, 1.0] as [number, number, number], // #2342FF
+        edge: [0.059, 0.082, 0.227] as [number, number, number], // #0F153A
+        aura: [0.027, 0.052, 0.2] as [number, number, number], // #2342FF @ 0.20
+    },
+};
 
 const blobConfigs: BlobConfig[] = [
     {
@@ -55,8 +80,9 @@ const blobConfigs: BlobConfig[] = [
         mobility: 0.85,
         breathFreq: 0.72,
         breathPhase: 0.2,
-        fill: 'url(#grad-indigo)',
-        auraFill: 'url(#aura-indigo)',
+        coreColor: PALETTE.indigo.core,
+        edgeColor: PALETTE.indigo.edge,
+        auraColor: PALETTE.indigo.aura,
     },
     {
         id: 1,
@@ -68,8 +94,9 @@ const blobConfigs: BlobConfig[] = [
         mobility: 0.9,
         breathFreq: 0.84,
         breathPhase: 1.5,
-        fill: 'url(#grad-rose)',
-        auraFill: 'url(#aura-rose)',
+        coreColor: PALETTE.rose.core,
+        edgeColor: PALETTE.rose.edge,
+        auraColor: PALETTE.rose.aura,
     },
     {
         id: 2,
@@ -81,8 +108,9 @@ const blobConfigs: BlobConfig[] = [
         mobility: 0.95,
         breathFreq: 0.65,
         breathPhase: 2.8,
-        fill: 'url(#grad-lilac)',
-        auraFill: 'url(#aura-lilac)',
+        coreColor: PALETTE.lilac.core,
+        edgeColor: PALETTE.lilac.edge,
+        auraColor: PALETTE.lilac.aura,
     },
     {
         id: 3,
@@ -94,8 +122,9 @@ const blobConfigs: BlobConfig[] = [
         mobility: 1.0,
         breathFreq: 0.91,
         breathPhase: 4.1,
-        fill: 'url(#grad-prussian)',
-        auraFill: 'url(#aura-prussian)',
+        coreColor: PALETTE.prussian.core,
+        edgeColor: PALETTE.prussian.edge,
+        auraColor: PALETTE.prussian.aura,
     },
     {
         id: 4,
@@ -107,8 +136,9 @@ const blobConfigs: BlobConfig[] = [
         mobility: 1.38,
         breathFreq: 1.18,
         breathPhase: 0.9,
-        fill: 'url(#grad-rose)',
-        auraFill: 'url(#aura-rose)',
+        coreColor: PALETTE.rose.core,
+        edgeColor: PALETTE.rose.edge,
+        auraColor: PALETTE.rose.aura,
     },
     {
         id: 5,
@@ -120,8 +150,9 @@ const blobConfigs: BlobConfig[] = [
         mobility: 1.44,
         breathFreq: 1.32,
         breathPhase: 2.1,
-        fill: 'url(#grad-lilac)',
-        auraFill: 'url(#aura-lilac)',
+        coreColor: PALETTE.lilac.core,
+        edgeColor: PALETTE.lilac.edge,
+        auraColor: PALETTE.lilac.aura,
     },
     {
         id: 6,
@@ -133,8 +164,9 @@ const blobConfigs: BlobConfig[] = [
         mobility: 1.48,
         breathFreq: 1.09,
         breathPhase: 3.4,
-        fill: 'url(#grad-indigo)',
-        auraFill: 'url(#aura-indigo)',
+        coreColor: PALETTE.indigo.core,
+        edgeColor: PALETTE.indigo.edge,
+        auraColor: PALETTE.indigo.aura,
     },
     {
         id: 7,
@@ -146,8 +178,9 @@ const blobConfigs: BlobConfig[] = [
         mobility: 1.54,
         breathFreq: 1.41,
         breathPhase: 4.7,
-        fill: 'url(#grad-rose)',
-        auraFill: 'url(#aura-rose)',
+        coreColor: PALETTE.rose.core,
+        edgeColor: PALETTE.rose.edge,
+        auraColor: PALETTE.rose.aura,
     },
     {
         id: 8,
@@ -159,8 +192,9 @@ const blobConfigs: BlobConfig[] = [
         mobility: 1.6,
         breathFreq: 1.27,
         breathPhase: 5.3,
-        fill: 'url(#grad-lilac)',
-        auraFill: 'url(#aura-lilac)',
+        coreColor: PALETTE.lilac.core,
+        edgeColor: PALETTE.lilac.edge,
+        auraColor: PALETTE.lilac.aura,
     },
     {
         id: 9,
@@ -172,35 +206,14 @@ const blobConfigs: BlobConfig[] = [
         mobility: 1.65,
         breathFreq: 1.52,
         breathPhase: 1.1,
-        fill: 'url(#grad-indigo)',
-        auraFill: 'url(#aura-indigo)',
+        coreColor: PALETTE.indigo.core,
+        edgeColor: PALETTE.indigo.edge,
+        auraColor: PALETTE.indigo.aura,
     },
 ];
 
-// Only the 4 large hero blobs need ambient background auras
-const heroAuraConfigs = blobConfigs.filter((cfg) => cfg.baseRadius >= 0.15);
-
-const auraEls = new Map<number, SVGEllipseElement>();
-const blobEls = new Map<number, SVGEllipseElement>();
-
-function setAuraEl(id: number, el: unknown): void {
-    if (el instanceof SVGEllipseElement) {
-        auraEls.set(id, el);
-    } else {
-        auraEls.delete(id);
-    }
-}
-
-function setBlobEl(id: number, el: unknown): void {
-    if (el instanceof SVGEllipseElement) {
-        blobEls.set(id, el);
-    } else {
-        blobEls.delete(id);
-    }
-}
-
-const stageSvgRef = ref<SVGSVGElement | null>(null);
-const gooFilterRef = ref<SVGFilterElement | null>(null);
+const blobCanvasRef = ref<HTMLCanvasElement | null>(null);
+const wordmarkSvgRef = ref<SVGSVGElement | null>(null);
 const wordmarkPlaceholderRef = ref<HTMLElement | null>(null);
 const regPlaceholderRef = ref<HTMLElement | null>(null);
 
@@ -265,12 +278,110 @@ function triggerEntrance(): void {
     });
 }
 
+const VERTEX_SHADER = `
+attribute vec2 a_position;
+void main() {
+    gl_Position = vec4(a_position, 0.0, 1.0);
+}
+`;
+
+const FRAGMENT_SHADER = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+
+uniform vec2 u_resolution;
+uniform float u_auraOpacity;
+uniform vec4 u_blobPosRad[10];
+uniform vec2 u_blobScale[10];
+uniform vec3 u_coreColors[10];
+uniform vec3 u_edgeColors[10];
+uniform vec3 u_auraColors[4];
+
+void main() {
+    float minRes = min(u_resolution.x, u_resolution.y);
+    vec2 uv = (gl_FragCoord.xy - 0.5 * u_resolution) / minRes;
+    uv.y = -uv.y;
+
+    float totalField = 0.0;
+    vec3 weightedColor = vec3(0.0);
+    float totalColorWeight = 0.0;
+    vec3 auraAccum = vec3(0.0);
+
+    for (int i = 0; i < 10; i++) {
+        vec4 pr = u_blobPosRad[i];
+        vec2 sc = u_blobScale[i];
+
+        vec2 d = uv - pr.xy;
+        float c = cos(pr.w);
+        float s = sin(pr.w);
+        vec2 rd = vec2(d.x * c + d.y * s, -d.x * s + d.y * c) / sc;
+
+        float r = pr.z;
+        float distSq = dot(rd, rd);
+        float normDistSq = distSq / (r * r);
+
+        // Ambient glow for the 4 hero blobs in the same pass
+        if (i < 4) {
+            float auraNorm = sqrt(normDistSq) / 1.85;
+            float auraFalloff = max(0.0, 1.0 - auraNorm);
+            auraAccum += u_auraColors[i] * (auraFalloff * auraFalloff);
+        }
+
+        // Gaussian field equivalent to SVG blur + alpha threshold
+        if (normDistSq < 4.5) {
+            float w = exp(-2.35 * normDistSq);
+            totalField += w;
+
+            // Subtle top-left specular shading inside each blob
+            vec2 gradUv = rd / r - vec2(-0.24, -0.26);
+            float radialT = clamp(length(gradUv) * 0.72, 0.0, 1.0);
+            vec3 blobCol = mix(u_coreColors[i], u_edgeColors[i], radialT);
+
+            float cw = w * w;
+            weightedColor += blobCol * cw;
+            totalColorWeight += cw;
+        }
+    }
+
+    vec3 bg = auraAccum * u_auraOpacity;
+    vec3 liquidCol = totalColorWeight > 0.00001
+        ? (weightedColor / totalColorWeight)
+        : vec3(0.0);
+
+    // Threshold 0.0953 = exp(-2.35) so isolated blobs match exact radius r
+    float alpha = smoothstep(0.082, 0.112, totalField);
+    vec3 finalCol = mix(bg, liquidCol, alpha);
+
+    gl_FragColor = vec4(finalCol, 1.0);
+}
+`;
+
+function compileShader(
+    gl: WebGLRenderingContext,
+    type: number,
+    source: string,
+): WebGLShader | null {
+    const shader = gl.createShader(type);
+    if (!shader) return null;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        gl.deleteShader(shader);
+        return null;
+    }
+    return shader;
+}
+
 onMounted(() => {
     updateCountdown();
     countdownTimer = window.setInterval(updateCountdown, 1000);
 
-    const stageSvg = stageSvgRef.value;
-    if (!stageSvg) return;
+    const canvas = blobCanvasRef.value;
+    const wordmarkSvg = wordmarkSvgRef.value;
+    if (!canvas || !wordmarkSvg) return;
 
     const UNIT_SCALE = 1000;
     let viewWidth = window.innerWidth || 1280;
@@ -298,25 +409,89 @@ onMounted(() => {
         };
     });
 
-    // Set base ellipse radii once so the animation loop only updates GPU-composited transforms
-    for (let i = 0; i < blobs.length; i++) {
-        const b = blobs[i];
-        const baseR = b.baseRadius * SIZE_SCALE * UNIT_SCALE;
-        const rStr = baseR.toFixed(1);
+    // WebGL state
+    const gl = canvas.getContext('webgl', {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        preserveDrawingBuffer: false,
+        powerPreference: 'high-performance',
+    });
 
-        const blobEl = blobEls.get(b.id);
-        if (blobEl) {
-            blobEl.setAttribute('rx', rStr);
-            blobEl.setAttribute('ry', rStr);
-        }
+    let program: WebGLProgram | null = null;
+    let posBuffer: WebGLBuffer | null = null;
+    let uResolutionLoc: WebGLUniformLocation | null = null;
+    let uAuraOpacityLoc: WebGLUniformLocation | null = null;
+    let uBlobPosRadLoc: WebGLUniformLocation | null = null;
+    let uBlobScaleLoc: WebGLUniformLocation | null = null;
 
-        const auraEl = auraEls.get(b.id);
-        if (auraEl) {
-            const auraRStr = (baseR * 1.75).toFixed(1);
-            auraEl.setAttribute('rx', auraRStr);
-            auraEl.setAttribute('ry', auraRStr);
+    const posRadData = new Float32Array(10 * 4);
+    const scaleData = new Float32Array(10 * 2);
+    const coreColorData = new Float32Array(10 * 3);
+    const edgeColorData = new Float32Array(10 * 3);
+    const auraColorData = new Float32Array(4 * 3);
+
+    for (let i = 0; i < 10; i++) {
+        coreColorData.set(blobConfigs[i].coreColor, i * 3);
+        edgeColorData.set(blobConfigs[i].edgeColor, i * 3);
+        if (i < 4) {
+            auraColorData.set(blobConfigs[i].auraColor, i * 3);
         }
     }
+
+    function initWebGL(): boolean {
+        if (!gl) return false;
+        const vs = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
+        const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+        if (!vs || !fs) return false;
+
+        program = gl.createProgram();
+        if (!program) return false;
+        gl.attachShader(program, vs);
+        gl.attachShader(program, fs);
+        gl.linkProgram(program);
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+            gl.deleteProgram(program);
+            program = null;
+            return false;
+        }
+
+        gl.useProgram(program);
+
+        posBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer);
+        gl.bufferData(
+            gl.ARRAY_BUFFER,
+            new Float32Array([-1, -1, 3, -1, -1, 3]),
+            gl.STATIC_DRAW,
+        );
+
+        const aPosLoc = gl.getAttribLocation(program, 'a_position');
+        gl.enableVertexAttribArray(aPosLoc);
+        gl.vertexAttribPointer(aPosLoc, 2, gl.FLOAT, false, 0, 0);
+
+        uResolutionLoc = gl.getUniformLocation(program, 'u_resolution');
+        uAuraOpacityLoc = gl.getUniformLocation(program, 'u_auraOpacity');
+        uBlobPosRadLoc = gl.getUniformLocation(program, 'u_blobPosRad');
+        uBlobScaleLoc = gl.getUniformLocation(program, 'u_blobScale');
+
+        const uCoreColorsLoc = gl.getUniformLocation(program, 'u_coreColors');
+        const uEdgeColorsLoc = gl.getUniformLocation(program, 'u_edgeColors');
+        const uAuraColorsLoc = gl.getUniformLocation(program, 'u_auraColors');
+
+        gl.uniform1f(uAuraOpacityLoc, AURA_OPACITY);
+        gl.uniform3fv(uCoreColorsLoc, coreColorData);
+        gl.uniform3fv(uEdgeColorsLoc, edgeColorData);
+        gl.uniform3fv(uAuraColorsLoc, auraColorData);
+
+        return true;
+    }
+
+    const webglReady = initWebGL();
 
     function syncWordmarkLayout(): void {
         const textEl = wordmarkPlaceholderRef.value;
@@ -378,35 +553,29 @@ onMounted(() => {
         viewWidth = window.innerWidth || 1280;
         viewHeight = window.innerHeight || 720;
 
+        // Cap DPR at 1.5 so 3x Retina iPhones render 4x fewer pixels with identical smoothness
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        const canvasW = Math.max(1, Math.round(viewWidth * dpr));
+        const canvasH = Math.max(1, Math.round(viewHeight * dpr));
+
+        if (canvas!.width !== canvasW || canvas!.height !== canvasH) {
+            canvas!.width = canvasW;
+            canvas!.height = canvasH;
+        }
+
+        if (gl && program) {
+            gl.viewport(0, 0, canvasW, canvasH);
+            gl.uniform2f(uResolutionLoc, canvasW, canvasH);
+        }
+
         const minDim = Math.max(1, Math.min(viewWidth, viewHeight));
         const vbWidth = (viewWidth / minDim) * UNIT_SCALE;
         const vbHeight = (viewHeight / minDim) * UNIT_SCALE;
 
-        stageSvg!.setAttribute(
+        wordmarkSvg!.setAttribute(
             'viewBox',
             `${(-vbWidth * 0.5).toFixed(2)} ${(-vbHeight * 0.5).toFixed(2)} ${vbWidth.toFixed(2)} ${vbHeight.toFixed(2)}`,
         );
-
-        // Lock filter region to the viewport once on resize so it never reallocates mid-animation
-        if (gooFilterRef.value) {
-            const filterPad = 36;
-            gooFilterRef.value.setAttribute(
-                'x',
-                (-vbWidth * 0.5 - filterPad).toFixed(0),
-            );
-            gooFilterRef.value.setAttribute(
-                'y',
-                (-vbHeight * 0.5 - filterPad).toFixed(0),
-            );
-            gooFilterRef.value.setAttribute(
-                'width',
-                (vbWidth + filterPad * 2).toFixed(0),
-            );
-            gooFilterRef.value.setAttribute(
-                'height',
-                (vbHeight + filterPad * 2).toFixed(0),
-            );
-        }
 
         syncWordmarkLayout();
     }
@@ -445,13 +614,28 @@ onMounted(() => {
         }
     };
 
+    const onContextLost = (e: Event) => {
+        e.preventDefault();
+        stopLoop();
+    };
+
+    const onContextRestored = () => {
+        if (initWebGL()) {
+            resizeStage();
+            renderBlobs();
+            startLoop();
+        }
+    };
+
+    canvas.addEventListener('webglcontextlost', onContextLost);
+    canvas.addEventListener('webglcontextrestored', onContextRestored);
     window.addEventListener('resize', resizeStage, { passive: true });
     document.addEventListener('visibilitychange', onVisibilityChange);
     reducedMotionQuery?.addEventListener('change', onReducedMotionChange);
 
     if (typeof ResizeObserver !== 'undefined') {
         resizeObserver = new ResizeObserver(() => resizeStage());
-        resizeObserver.observe(stageSvg);
+        resizeObserver.observe(wordmarkSvg);
         if (wordmarkPlaceholderRef.value) {
             resizeObserver.observe(wordmarkPlaceholderRef.value);
         }
@@ -464,6 +648,8 @@ onMounted(() => {
     }
 
     cleanupEvents = () => {
+        canvas.removeEventListener('webglcontextlost', onContextLost);
+        canvas.removeEventListener('webglcontextrestored', onContextRestored);
         window.removeEventListener('resize', resizeStage);
         document.removeEventListener('visibilitychange', onVisibilityChange);
         reducedMotionQuery?.removeEventListener(
@@ -662,30 +848,31 @@ onMounted(() => {
     }
 
     function renderBlobs(): void {
-        for (let i = 0; i < blobs.length; i++) {
+        if (!gl || !program) return;
+
+        for (let i = 0; i < 10; i++) {
             const b = blobs[i];
-            const cx = b.x * UNIT_SCALE;
-            const cy = b.y * UNIT_SCALE;
+            const pIdx = i * 4;
+            posRadData[pIdx] = b.x;
+            posRadData[pIdx + 1] = b.y;
+            posRadData[pIdx + 2] = b.radius;
+            posRadData[pIdx + 3] = (b.visualAngleDeg * Math.PI) / 180;
 
             const stretchRatio = 1 + b.visualStretch;
-            const scaleX = b.breathScale * stretchRatio;
-            const scaleY = b.breathScale / Math.sqrt(stretchRatio);
-            const transform = `translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) rotate(${b.visualAngleDeg.toFixed(1)}) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
-
-            const blobEl = blobEls.get(b.id);
-            if (blobEl) {
-                blobEl.setAttribute('transform', transform);
-            }
-
-            const auraEl = auraEls.get(b.id);
-            if (auraEl) {
-                auraEl.setAttribute('transform', transform);
-            }
+            const sIdx = i * 2;
+            scaleData[sIdx] = stretchRatio;
+            scaleData[sIdx + 1] = 1 / Math.sqrt(stretchRatio);
         }
+
+        gl.uniform4fv(uBlobPosRadLoc, posRadData);
+        gl.uniform2fv(uBlobScaleLoc, scaleData);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
     resizeStage();
-    renderBlobs();
+    if (webglReady) {
+        renderBlobs();
+    }
     triggerEntrance();
 
     function tick(now: number): void {
@@ -704,7 +891,9 @@ onMounted(() => {
         rafId = requestAnimationFrame(tick);
     }
 
-    startLoop();
+    if (webglReady) {
+        startLoop();
+    }
 });
 
 onBeforeUnmount(() => {
@@ -753,41 +942,23 @@ onBeforeUnmount(() => {
             </a>
         </header>
 
-        <!-- Liquid Blob + Liquid Glass Wordmark SVG Stage -->
+        <!-- GPU WebGL Liquid Metaball Stage -->
+        <canvas
+            ref="blobCanvasRef"
+            class="liquid-canvas"
+            aria-hidden="true"
+        ></canvas>
+
+        <!-- Filter-Free Vector Liquid Glass Wordmark Overlay -->
         <svg
-            ref="stageSvgRef"
-            class="liquid-stage"
+            ref="wordmarkSvgRef"
+            class="wordmark-stage"
             viewBox="-500 -500 1000 1000"
             preserveAspectRatio="xMidYMid slice"
             xmlns="http://www.w3.org/2000/svg"
             aria-hidden="true"
         >
             <defs>
-                <filter
-                    id="liquid-goo"
-                    ref="gooFilterRef"
-                    filterUnits="userSpaceOnUse"
-                    x="-536"
-                    y="-536"
-                    width="1072"
-                    height="1072"
-                    color-interpolation-filters="sRGB"
-                >
-                    <feGaussianBlur
-                        in="SourceGraphic"
-                        stdDeviation="11.5"
-                        result="blur"
-                    />
-                    <feColorMatrix
-                        in="blur"
-                        mode="matrix"
-                        values="1 0 0 0 0
-                    0 1 0 0 0
-                    0 0 1 0 0
-                    0 0 0 18 -6.6"
-                    />
-                </filter>
-
                 <!-- Liquid glass wordmark clip path (letterforms + circular ® disc) -->
                 <clipPath id="wordmark-clip">
                     <text
@@ -875,183 +1046,9 @@ onBeforeUnmount(() => {
                         stop-opacity="0.72"
                     />
                 </linearGradient>
-
-                <!-- Brand radial gradients -->
-                <radialGradient id="grad-indigo" cx="38%" cy="35%" r="68%">
-                    <stop
-                        offset="0%"
-                        stop-color="#3E5BFF"
-                        stop-opacity="0.93"
-                    />
-                    <stop
-                        offset="52%"
-                        stop-color="#2342FF"
-                        stop-opacity="0.88"
-                    />
-                    <stop
-                        offset="100%"
-                        stop-color="#1429B8"
-                        stop-opacity="0.76"
-                    />
-                </radialGradient>
-
-                <radialGradient id="grad-rose" cx="38%" cy="35%" r="68%">
-                    <stop
-                        offset="0%"
-                        stop-color="#EB65A2"
-                        stop-opacity="0.93"
-                    />
-                    <stop
-                        offset="52%"
-                        stop-color="#D64788"
-                        stop-opacity="0.88"
-                    />
-                    <stop
-                        offset="100%"
-                        stop-color="#9A265D"
-                        stop-opacity="0.76"
-                    />
-                </radialGradient>
-
-                <radialGradient id="grad-prussian" cx="36%" cy="34%" r="70%">
-                    <stop
-                        offset="0%"
-                        stop-color="#2342FF"
-                        stop-opacity="0.91"
-                    />
-                    <stop
-                        offset="56%"
-                        stop-color="#17278C"
-                        stop-opacity="0.86"
-                    />
-                    <stop
-                        offset="100%"
-                        stop-color="#0F153A"
-                        stop-opacity="0.78"
-                    />
-                </radialGradient>
-
-                <radialGradient id="grad-lilac" cx="38%" cy="35%" r="68%">
-                    <stop
-                        offset="0%"
-                        stop-color="#9B7BD8"
-                        stop-opacity="0.92"
-                    />
-                    <stop
-                        offset="54%"
-                        stop-color="#7958B8"
-                        stop-opacity="0.86"
-                    />
-                    <stop
-                        offset="100%"
-                        stop-color="#4D3480"
-                        stop-opacity="0.76"
-                    />
-                </radialGradient>
-
-                <!-- Multi-stop soft ambient aura gradients (no Gaussian blur filter needed) -->
-                <radialGradient id="aura-indigo" cx="50%" cy="50%" r="50%">
-                    <stop
-                        offset="0%"
-                        stop-color="#2342FF"
-                        stop-opacity="0.28"
-                    />
-                    <stop
-                        offset="45%"
-                        stop-color="#2342FF"
-                        stop-opacity="0.13"
-                    />
-                    <stop
-                        offset="78%"
-                        stop-color="#1429B8"
-                        stop-opacity="0.03"
-                    />
-                    <stop offset="100%" stop-color="#2342FF" stop-opacity="0" />
-                </radialGradient>
-
-                <radialGradient id="aura-rose" cx="50%" cy="50%" r="50%">
-                    <stop
-                        offset="0%"
-                        stop-color="#D64788"
-                        stop-opacity="0.26"
-                    />
-                    <stop
-                        offset="45%"
-                        stop-color="#D64788"
-                        stop-opacity="0.12"
-                    />
-                    <stop
-                        offset="78%"
-                        stop-color="#9A265D"
-                        stop-opacity="0.03"
-                    />
-                    <stop offset="100%" stop-color="#D64788" stop-opacity="0" />
-                </radialGradient>
-
-                <radialGradient id="aura-prussian" cx="50%" cy="50%" r="50%">
-                    <stop
-                        offset="0%"
-                        stop-color="#2342FF"
-                        stop-opacity="0.18"
-                    />
-                    <stop
-                        offset="45%"
-                        stop-color="#17278C"
-                        stop-opacity="0.08"
-                    />
-                    <stop
-                        offset="78%"
-                        stop-color="#0F153A"
-                        stop-opacity="0.02"
-                    />
-                    <stop offset="100%" stop-color="#0F153A" stop-opacity="0" />
-                </radialGradient>
-
-                <radialGradient id="aura-lilac" cx="50%" cy="50%" r="50%">
-                    <stop
-                        offset="0%"
-                        stop-color="#7958B8"
-                        stop-opacity="0.25"
-                    />
-                    <stop
-                        offset="45%"
-                        stop-color="#7958B8"
-                        stop-opacity="0.11"
-                    />
-                    <stop
-                        offset="78%"
-                        stop-color="#4D3480"
-                        stop-opacity="0.03"
-                    />
-                    <stop offset="100%" stop-color="#7958B8" stop-opacity="0" />
-                </radialGradient>
             </defs>
 
-            <!-- Layer 1: Ambient glow (hero blobs only) -->
-            <g id="aura-layer" :style="{ opacity: AURA_OPACITY }">
-                <ellipse
-                    v-for="cfg in heroAuraConfigs"
-                    :key="'aura-' + cfg.id"
-                    :ref="(el) => setAuraEl(cfg.id, el)"
-                    :fill="cfg.auraFill"
-                />
-            </g>
-
-            <!-- Layer 2: Merging liquid blobs -->
-            <g
-                id="goo-layer"
-                filter="url(#liquid-goo)"
-                shape-rendering="optimizeSpeed"
-            >
-                <ellipse
-                    v-for="cfg in blobConfigs"
-                    :key="'blob-' + cfg.id"
-                    :ref="(el) => setBlobEl(cfg.id, el)"
-                    :fill="cfg.fill"
-                />
-            </g>
-
-            <!-- Layer 3: Liquid glass JOBSHOP® wordmark & circular ® disc -->
+            <!-- Liquid glass JOBSHOP® wordmark & circular ® disc -->
             <g
                 v-show="wmLayout.ready"
                 class="svg-wordmark-group"
@@ -1285,7 +1282,18 @@ onBeforeUnmount(() => {
     inset: 0;
     width: 100%;
     height: 100dvh;
-    background: #000000;
+    background:
+        radial-gradient(
+            circle at 36% 42%,
+            rgba(35, 66, 255, 0.24),
+            transparent 52%
+        ),
+        radial-gradient(
+            circle at 64% 58%,
+            rgba(214, 71, 136, 0.22),
+            transparent 52%
+        ),
+        #000000;
     overflow: hidden;
     display: grid;
     place-items: center;
@@ -1370,13 +1378,18 @@ onBeforeUnmount(() => {
     object-fit: contain;
 }
 
-/* Liquid Stage */
-.liquid-stage {
+/* WebGL Liquid Metaball Stage */
+.liquid-canvas,
+.wordmark-stage {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     display: block;
+    pointer-events: none;
+}
+
+.liquid-canvas {
     opacity: 0;
     transform: scale(1.04) translateZ(0);
     transition:
@@ -1384,9 +1397,13 @@ onBeforeUnmount(() => {
         transform 1.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.coming-soon-root.is-entered .liquid-stage {
+.coming-soon-root.is-entered .liquid-canvas {
     opacity: 1;
     transform: scale(1) translateZ(0);
+}
+
+.wordmark-stage {
+    z-index: 1;
 }
 
 .svg-wordmark-group {
@@ -1462,8 +1479,8 @@ onBeforeUnmount(() => {
         rgba(255, 255, 255, 0.05) 55%,
         rgba(15, 21, 58, 0.2) 100%
     );
-    backdrop-filter: blur(7px);
-    -webkit-backdrop-filter: blur(7px);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     border: 1px solid rgba(255, 255, 255, 0.18);
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.28),
@@ -1603,13 +1620,24 @@ onBeforeUnmount(() => {
     background: rgba(255, 255, 255, 0.16);
 }
 
-/* Drop live backdrop-filter on edge pills on mobile/touch devices to free GPU layers */
+/* Avoid live backdrop-filter compositing passes on iOS / mobile touch screens */
 @media (max-width: 768px), (hover: none) {
     .brand-pill,
     .social-bar {
         backdrop-filter: none;
         -webkit-backdrop-filter: none;
-        background: rgba(14, 18, 42, 0.68);
+        background: rgba(14, 18, 42, 0.72);
+    }
+
+    .countdown-glass {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        background: radial-gradient(
+            140% 120% at 50% 18%,
+            rgba(255, 255, 255, 0.22),
+            rgba(28, 34, 72, 0.62) 60%,
+            rgba(12, 16, 44, 0.78) 100%
+        );
     }
 }
 
@@ -1626,7 +1654,7 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
     .top-navbar,
-    .liquid-stage,
+    .liquid-canvas,
     .svg-wordmark-group,
     .countdown-glass,
     .countdown-unit,

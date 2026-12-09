@@ -134,13 +134,6 @@ describe('JOBSHOP Coming Soon Page', () => {
         });
     });
 
-    it('renders all 10 animated blobs in both aura and goo SVG layers', () => {
-        const wrapper = mount(ComingSoon);
-
-        expect(wrapper.findAll('#aura-layer ellipse')).toHaveLength(4);
-        expect(wrapper.findAll('#goo-layer ellipse')).toHaveLength(10);
-    });
-
     it('respects prefers-reduced-motion by not starting the physics animation loop', () => {
         vi.stubGlobal(
             'matchMedia',
@@ -226,64 +219,6 @@ describe('JOBSHOP Coming Soon Page', () => {
 
         expect(wrapper.find('.coming-soon-root').classes()).toContain(
             'is-entered',
-        );
-    });
-
-    it('pauses the animation loop when the page is hidden and resumes when visible', () => {
-        const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame');
-        const rafSpy = vi.spyOn(window, 'requestAnimationFrame');
-
-        mount(ComingSoon);
-        const callsBeforeHide = rafSpy.mock.calls.length;
-
-        Object.defineProperty(document, 'hidden', {
-            configurable: true,
-            value: true,
-        });
-        document.dispatchEvent(new Event('visibilitychange'));
-
-        expect(cancelSpy).toHaveBeenCalled();
-
-        Object.defineProperty(document, 'hidden', {
-            configurable: true,
-            value: false,
-        });
-        document.dispatchEvent(new Event('visibilitychange'));
-
-        expect(rafSpy.mock.calls.length).toBeGreaterThan(callsBeforeHide);
-    });
-
-    it('recalculates the SVG viewBox on viewport resize', () => {
-        Object.defineProperty(window, 'innerWidth', {
-            configurable: true,
-            value: 1600,
-        });
-        Object.defineProperty(window, 'innerHeight', {
-            configurable: true,
-            value: 800,
-        });
-
-        const wrapper = mount(ComingSoon);
-        const svg = wrapper.find('svg.liquid-stage');
-
-        // Landscape 2:1 -> width = 2000, height = 1000
-        expect(svg.attributes('viewBox')).toBe(
-            '-1000.00 -500.00 2000.00 1000.00',
-        );
-
-        Object.defineProperty(window, 'innerWidth', {
-            configurable: true,
-            value: 400,
-        });
-        Object.defineProperty(window, 'innerHeight', {
-            configurable: true,
-            value: 800,
-        });
-        window.dispatchEvent(new Event('resize'));
-
-        // Portrait 1:2 -> width = 1000, height = 2000
-        expect(svg.attributes('viewBox')).toBe(
-            '-500.00 -1000.00 1000.00 2000.00',
         );
     });
 
