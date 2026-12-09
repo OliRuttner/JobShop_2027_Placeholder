@@ -217,12 +217,6 @@ const wmLayout = reactive({
     boundsH: 200,
 });
 
-const wordmarkRefractTransform = computed(() => {
-    const cx = wmLayout.boundsX + wmLayout.boundsW * 0.5;
-    const cy = wmLayout.boundsY + wmLayout.boundsH * 0.5;
-    return `translate(${cx.toFixed(1)} ${cy.toFixed(1)}) scale(1.06) translate(${(-cx).toFixed(1)} ${(-cy).toFixed(1)})`;
-});
-
 const textGlassFillOpacity = computed(() => 0.22 + TEXT_OPACITY * 0.78);
 const textGlassGlareOpacity = computed(() => 0.25 + TEXT_OPACITY * 0.75);
 const textSolidVeilOpacity = computed(() =>
@@ -633,7 +627,7 @@ onMounted(() => {
             const scaleY = 1 / Math.sqrt(scaleX);
             const transform = `translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) rotate(${b.visualAngleDeg.toFixed(1)}) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
             const rStr = r.toFixed(1);
-            const auraRStr = (r * 1.15).toFixed(1);
+            const auraRStr = (r * 1.75).toFixed(1);
 
             const blobEl = blobEls.get(b.id);
             if (blobEl) {
@@ -685,7 +679,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <Head title="JOBSHOP® — Coming Soon">
+    <Head title="JobShop® - Coming soon">
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
             rel="preconnect"
@@ -731,26 +725,16 @@ onBeforeUnmount(() => {
         >
             <defs>
                 <filter
-                    id="ambient-aura"
-                    x="-60%"
-                    y="-60%"
-                    width="220%"
-                    height="220%"
-                >
-                    <feGaussianBlur stdDeviation="72" />
-                </filter>
-
-                <filter
                     id="liquid-goo"
-                    x="-50%"
-                    y="-50%"
-                    width="200%"
-                    height="200%"
+                    x="-10%"
+                    y="-10%"
+                    width="120%"
+                    height="120%"
                     color-interpolation-filters="sRGB"
                 >
                     <feGaussianBlur
                         in="SourceGraphic"
-                        stdDeviation="26"
+                        stdDeviation="17"
                         result="blur"
                     />
                     <feColorMatrix
@@ -759,39 +743,7 @@ onBeforeUnmount(() => {
                         values="1 0 0 0 0
                     0 1 0 0 0
                     0 0 1 0 0
-                    0 0 0 25 -9.2"
-                    />
-                </filter>
-
-                <filter
-                    id="wordmark-frost"
-                    x="-20%"
-                    y="-20%"
-                    width="140%"
-                    height="140%"
-                    color-interpolation-filters="sRGB"
-                >
-                    <feGaussianBlur
-                        in="SourceGraphic"
-                        stdDeviation="9"
-                        result="frosted"
-                    />
-                    <feColorMatrix in="frosted" type="saturate" values="1.45" />
-                </filter>
-
-                <filter
-                    id="reg-r-shadow"
-                    x="-30%"
-                    y="-30%"
-                    width="160%"
-                    height="160%"
-                >
-                    <feDropShadow
-                        dx="0"
-                        dy="1"
-                        stdDeviation="1.6"
-                        flood-color="#050817"
-                        flood-opacity="0.55"
+                    0 0 0 22 -8.2"
                     />
                 </filter>
 
@@ -827,17 +779,17 @@ onBeforeUnmount(() => {
                     <stop
                         offset="0%"
                         stop-color="#FFFFFF"
-                        stop-opacity="0.56"
+                        stop-opacity="0.62"
                     />
                     <stop
                         offset="46%"
                         stop-color="#EEF2FF"
-                        stop-opacity="0.28"
+                        stop-opacity="0.34"
                     />
                     <stop
                         offset="100%"
                         stop-color="#C9D4FF"
-                        stop-opacity="0.34"
+                        stop-opacity="0.40"
                     />
                 </linearGradient>
 
@@ -845,17 +797,17 @@ onBeforeUnmount(() => {
                     <stop
                         offset="0%"
                         stop-color="#FFFFFF"
-                        stop-opacity="0.62"
+                        stop-opacity="0.64"
                     />
                     <stop
                         offset="52%"
                         stop-color="#FFFFFF"
-                        stop-opacity="0.16"
+                        stop-opacity="0.18"
                     />
                     <stop
                         offset="100%"
                         stop-color="#0F153A"
-                        stop-opacity="0.12"
+                        stop-opacity="0.14"
                     />
                 </radialGradient>
 
@@ -956,12 +908,22 @@ onBeforeUnmount(() => {
                     />
                 </radialGradient>
 
-                <!-- Ambient aura gradients -->
+                <!-- Multi-stop soft ambient aura gradients (no heavy Gaussian blur filter needed) -->
                 <radialGradient id="aura-indigo" cx="50%" cy="50%" r="50%">
                     <stop
                         offset="0%"
                         stop-color="#2342FF"
-                        stop-opacity="0.34"
+                        stop-opacity="0.28"
+                    />
+                    <stop
+                        offset="45%"
+                        stop-color="#2342FF"
+                        stop-opacity="0.13"
+                    />
+                    <stop
+                        offset="78%"
+                        stop-color="#1429B8"
+                        stop-opacity="0.03"
                     />
                     <stop offset="100%" stop-color="#2342FF" stop-opacity="0" />
                 </radialGradient>
@@ -970,7 +932,17 @@ onBeforeUnmount(() => {
                     <stop
                         offset="0%"
                         stop-color="#D64788"
-                        stop-opacity="0.32"
+                        stop-opacity="0.26"
+                    />
+                    <stop
+                        offset="45%"
+                        stop-color="#D64788"
+                        stop-opacity="0.12"
+                    />
+                    <stop
+                        offset="78%"
+                        stop-color="#9A265D"
+                        stop-opacity="0.03"
                     />
                     <stop offset="100%" stop-color="#D64788" stop-opacity="0" />
                 </radialGradient>
@@ -979,7 +951,17 @@ onBeforeUnmount(() => {
                     <stop
                         offset="0%"
                         stop-color="#2342FF"
-                        stop-opacity="0.22"
+                        stop-opacity="0.18"
+                    />
+                    <stop
+                        offset="45%"
+                        stop-color="#17278C"
+                        stop-opacity="0.08"
+                    />
+                    <stop
+                        offset="78%"
+                        stop-color="#0F153A"
+                        stop-opacity="0.02"
                     />
                     <stop offset="100%" stop-color="#0F153A" stop-opacity="0" />
                 </radialGradient>
@@ -988,18 +970,24 @@ onBeforeUnmount(() => {
                     <stop
                         offset="0%"
                         stop-color="#7958B8"
-                        stop-opacity="0.30"
+                        stop-opacity="0.25"
+                    />
+                    <stop
+                        offset="45%"
+                        stop-color="#7958B8"
+                        stop-opacity="0.11"
+                    />
+                    <stop
+                        offset="78%"
+                        stop-color="#4D3480"
+                        stop-opacity="0.03"
                     />
                     <stop offset="100%" stop-color="#7958B8" stop-opacity="0" />
                 </radialGradient>
             </defs>
 
             <!-- Layer 1: Ambient glow -->
-            <g
-                id="aura-layer"
-                filter="url(#ambient-aura)"
-                :style="{ opacity: AURA_OPACITY }"
-            >
+            <g id="aura-layer" :style="{ opacity: AURA_OPACITY }">
                 <ellipse
                     v-for="cfg in blobConfigs"
                     :key="'aura-' + cfg.id"
@@ -1025,12 +1013,6 @@ onBeforeUnmount(() => {
                 :class="{ 'is-visible': entered && wmLayout.ready }"
             >
                 <g clip-path="url(#wordmark-clip)">
-                    <g
-                        :transform="wordmarkRefractTransform"
-                        filter="url(#wordmark-frost)"
-                    >
-                        <use href="#goo-layer" />
-                    </g>
                     <rect
                         :x="wmLayout.boundsX"
                         :y="wmLayout.boundsY"
@@ -1094,7 +1076,6 @@ onBeforeUnmount(() => {
                     font-weight="700"
                     :font-size="wmLayout.regFontSize"
                     fill="#FFFFFF"
-                    filter="url(#reg-r-shadow)"
                     :opacity="0.72 + TEXT_OPACITY * 0.28"
                 >
                     R
@@ -1318,8 +1299,8 @@ onBeforeUnmount(() => {
         rgba(255, 255, 255, 0.03) 60%,
         rgba(15, 21, 58, 0.16) 100%
     );
-    backdrop-filter: blur(18px) saturate(145%);
-    -webkit-backdrop-filter: blur(18px) saturate(145%);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     border: 1px solid rgba(255, 255, 255, 0.18);
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.28),
@@ -1436,8 +1417,8 @@ onBeforeUnmount(() => {
         rgba(255, 255, 255, 0.03) 55%,
         rgba(15, 21, 58, 0.14) 100%
     );
-    backdrop-filter: blur(22px) saturate(145%);
-    -webkit-backdrop-filter: blur(22px) saturate(145%);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border: 1px solid rgba(255, 255, 255, 0.18);
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.28),
@@ -1526,8 +1507,8 @@ onBeforeUnmount(() => {
         rgba(255, 255, 255, 0.03) 60%,
         rgba(15, 21, 58, 0.16) 100%
     );
-    backdrop-filter: blur(18px) saturate(145%);
-    -webkit-backdrop-filter: blur(18px) saturate(145%);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     border: 1px solid rgba(255, 255, 255, 0.18);
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.26),
