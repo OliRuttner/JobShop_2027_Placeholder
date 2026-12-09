@@ -47,7 +47,7 @@ describe('JOBSHOP Coming Soon Page', () => {
             wrapper
                 .find('[data-testid="inertia-head"]')
                 .attributes('data-title'),
-        ).toBe('JOBSHOP® — Coming Soon');
+        ).toBe('JobShop® - Coming soon');
         expect(wrapper.find('h1').text()).toContain('JOBSHOP');
         expect(
             wrapper.find('section[role="timer"]').attributes('aria-label'),
@@ -137,7 +137,7 @@ describe('JOBSHOP Coming Soon Page', () => {
     it('renders all 10 animated blobs in both aura and goo SVG layers', () => {
         const wrapper = mount(ComingSoon);
 
-        expect(wrapper.findAll('#aura-layer ellipse')).toHaveLength(10);
+        expect(wrapper.findAll('#aura-layer ellipse')).toHaveLength(4);
         expect(wrapper.findAll('#goo-layer ellipse')).toHaveLength(10);
     });
 

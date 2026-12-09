@@ -19,6 +19,7 @@ interface BlobConfig {
 
 interface BlobRuntime extends BlobConfig {
     radius: number;
+    breathScale: number;
     isSmall: boolean;
     ejectCooldown: number;
     escapeTimer: number;
@@ -30,7 +31,7 @@ const TARGET_DATE = new Date('2027-03-02T00:00:00+02:00').getTime();
 
 const TEXT_OPACITY = 0.72;
 const AURA_OPACITY = 1;
-const SIZE_SCALE = 1;
+const SIZE_SCALE = 1.04;
 const SPEED_SCALE = 1;
 const TURN_RATE = 1.45;
 
@@ -176,6 +177,9 @@ const blobConfigs: BlobConfig[] = [
     },
 ];
 
+// Only the 4 large hero blobs need ambient background auras
+const heroAuraConfigs = blobConfigs.filter((cfg) => cfg.baseRadius >= 0.15);
+
 const auraEls = new Map<number, SVGEllipseElement>();
 const blobEls = new Map<number, SVGEllipseElement>();
 
@@ -196,6 +200,7 @@ function setBlobEl(id: number, el: unknown): void {
 }
 
 const stageSvgRef = ref<SVGSVGElement | null>(null);
+const gooFilterRef = ref<SVGFilterElement | null>(null);
 const wordmarkPlaceholderRef = ref<HTMLElement | null>(null);
 const regPlaceholderRef = ref<HTMLElement | null>(null);
 
@@ -284,6 +289,7 @@ onMounted(() => {
         return {
             ...cfg,
             radius: cfg.baseRadius * SIZE_SCALE,
+            breathScale: 1,
             isSmall,
             ejectCooldown: isSmall ? 0.8 + (idx % 6) * 0.85 : 0,
             escapeTimer: 0,
@@ -291,6 +297,26 @@ onMounted(() => {
             visualStretch: 0,
         };
     });
+
+    // Set base ellipse radii once so the animation loop only updates GPU-composited transforms
+    for (let i = 0; i < blobs.length; i++) {
+        const b = blobs[i];
+        const baseR = b.baseRadius * SIZE_SCALE * UNIT_SCALE;
+        const rStr = baseR.toFixed(1);
+
+        const blobEl = blobEls.get(b.id);
+        if (blobEl) {
+            blobEl.setAttribute('rx', rStr);
+            blobEl.setAttribute('ry', rStr);
+        }
+
+        const auraEl = auraEls.get(b.id);
+        if (auraEl) {
+            const auraRStr = (baseR * 1.75).toFixed(1);
+            auraEl.setAttribute('rx', auraRStr);
+            auraEl.setAttribute('ry', auraRStr);
+        }
+    }
 
     function syncWordmarkLayout(): void {
         const textEl = wordmarkPlaceholderRef.value;
@@ -360,6 +386,27 @@ onMounted(() => {
             'viewBox',
             `${(-vbWidth * 0.5).toFixed(2)} ${(-vbHeight * 0.5).toFixed(2)} ${vbWidth.toFixed(2)} ${vbHeight.toFixed(2)}`,
         );
+
+        // Lock filter region to the viewport once on resize so it never reallocates mid-animation
+        if (gooFilterRef.value) {
+            const filterPad = 36;
+            gooFilterRef.value.setAttribute(
+                'x',
+                (-vbWidth * 0.5 - filterPad).toFixed(0),
+            );
+            gooFilterRef.value.setAttribute(
+                'y',
+                (-vbHeight * 0.5 - filterPad).toFixed(0),
+            );
+            gooFilterRef.value.setAttribute(
+                'width',
+                (vbWidth + filterPad * 2).toFixed(0),
+            );
+            gooFilterRef.value.setAttribute(
+                'height',
+                (vbHeight + filterPad * 2).toFixed(0),
+            );
+        }
 
         syncWordmarkLayout();
     }
@@ -433,18 +480,16 @@ onMounted(() => {
         for (let i = 0; i < blobs.length; i++) {
             const b = blobs[i];
             const effectiveBase = b.baseRadius * sizeMult;
-            b.radius =
-                effectiveBase *
-                (1 +
-                    0.05 *
-                        Math.sin(
-                            time *
-                                speedMult *
-                                (b.isSmall
-                                    ? b.breathFreq
-                                    : b.breathFreq * 0.65) +
-                                b.breathPhase,
-                        ));
+            b.breathScale =
+                1 +
+                0.05 *
+                    Math.sin(
+                        time *
+                            speedMult *
+                            (b.isSmall ? b.breathFreq : b.breathFreq * 0.65) +
+                            b.breathPhase,
+                    );
+            b.radius = effectiveBase * b.breathScale;
             if (b.ejectCooldown > 0)
                 b.ejectCooldown = Math.max(0, b.ejectCooldown - clampedDt);
             if (b.escapeTimer > 0)
@@ -621,25 +666,19 @@ onMounted(() => {
             const b = blobs[i];
             const cx = b.x * UNIT_SCALE;
             const cy = b.y * UNIT_SCALE;
-            const r = b.radius * UNIT_SCALE;
 
-            const scaleX = 1 + b.visualStretch;
-            const scaleY = 1 / Math.sqrt(scaleX);
+            const stretchRatio = 1 + b.visualStretch;
+            const scaleX = b.breathScale * stretchRatio;
+            const scaleY = b.breathScale / Math.sqrt(stretchRatio);
             const transform = `translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) rotate(${b.visualAngleDeg.toFixed(1)}) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
-            const rStr = r.toFixed(1);
-            const auraRStr = (r * 1.75).toFixed(1);
 
             const blobEl = blobEls.get(b.id);
             if (blobEl) {
-                blobEl.setAttribute('rx', rStr);
-                blobEl.setAttribute('ry', rStr);
                 blobEl.setAttribute('transform', transform);
             }
 
             const auraEl = auraEls.get(b.id);
             if (auraEl) {
-                auraEl.setAttribute('rx', auraRStr);
-                auraEl.setAttribute('ry', auraRStr);
                 auraEl.setAttribute('transform', transform);
             }
         }
@@ -726,15 +765,17 @@ onBeforeUnmount(() => {
             <defs>
                 <filter
                     id="liquid-goo"
-                    x="-10%"
-                    y="-10%"
-                    width="120%"
-                    height="120%"
+                    ref="gooFilterRef"
+                    filterUnits="userSpaceOnUse"
+                    x="-536"
+                    y="-536"
+                    width="1072"
+                    height="1072"
                     color-interpolation-filters="sRGB"
                 >
                     <feGaussianBlur
                         in="SourceGraphic"
-                        stdDeviation="17"
+                        stdDeviation="11.5"
                         result="blur"
                     />
                     <feColorMatrix
@@ -743,7 +784,7 @@ onBeforeUnmount(() => {
                         values="1 0 0 0 0
                     0 1 0 0 0
                     0 0 1 0 0
-                    0 0 0 22 -8.2"
+                    0 0 0 18 -6.6"
                     />
                 </filter>
 
@@ -908,7 +949,7 @@ onBeforeUnmount(() => {
                     />
                 </radialGradient>
 
-                <!-- Multi-stop soft ambient aura gradients (no heavy Gaussian blur filter needed) -->
+                <!-- Multi-stop soft ambient aura gradients (no Gaussian blur filter needed) -->
                 <radialGradient id="aura-indigo" cx="50%" cy="50%" r="50%">
                     <stop
                         offset="0%"
@@ -986,10 +1027,10 @@ onBeforeUnmount(() => {
                 </radialGradient>
             </defs>
 
-            <!-- Layer 1: Ambient glow -->
+            <!-- Layer 1: Ambient glow (hero blobs only) -->
             <g id="aura-layer" :style="{ opacity: AURA_OPACITY }">
                 <ellipse
-                    v-for="cfg in blobConfigs"
+                    v-for="cfg in heroAuraConfigs"
                     :key="'aura-' + cfg.id"
                     :ref="(el) => setAuraEl(cfg.id, el)"
                     :fill="cfg.auraFill"
@@ -997,7 +1038,11 @@ onBeforeUnmount(() => {
             </g>
 
             <!-- Layer 2: Merging liquid blobs -->
-            <g id="goo-layer" filter="url(#liquid-goo)">
+            <g
+                id="goo-layer"
+                filter="url(#liquid-goo)"
+                shape-rendering="optimizeSpeed"
+            >
                 <ellipse
                     v-for="cfg in blobConfigs"
                     :key="'blob-' + cfg.id"
@@ -1299,8 +1344,8 @@ onBeforeUnmount(() => {
         rgba(255, 255, 255, 0.03) 60%,
         rgba(15, 21, 58, 0.16) 100%
     );
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
     border: 1px solid rgba(255, 255, 255, 0.18);
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.28),
@@ -1413,12 +1458,12 @@ onBeforeUnmount(() => {
     border-radius: 999px;
     background: radial-gradient(
         140% 120% at 50% 18%,
-        rgba(255, 255, 255, 0.16),
-        rgba(255, 255, 255, 0.03) 55%,
-        rgba(15, 21, 58, 0.14) 100%
+        rgba(255, 255, 255, 0.2),
+        rgba(255, 255, 255, 0.05) 55%,
+        rgba(15, 21, 58, 0.2) 100%
     );
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(7px);
+    -webkit-backdrop-filter: blur(7px);
     border: 1px solid rgba(255, 255, 255, 0.18);
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.28),
@@ -1507,8 +1552,8 @@ onBeforeUnmount(() => {
         rgba(255, 255, 255, 0.03) 60%,
         rgba(15, 21, 58, 0.16) 100%
     );
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
     border: 1px solid rgba(255, 255, 255, 0.18);
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.26),
@@ -1556,6 +1601,16 @@ onBeforeUnmount(() => {
     width: 1px;
     height: 16px;
     background: rgba(255, 255, 255, 0.16);
+}
+
+/* Drop live backdrop-filter on edge pills on mobile/touch devices to free GPU layers */
+@media (max-width: 768px), (hover: none) {
+    .brand-pill,
+    .social-bar {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        background: rgba(14, 18, 42, 0.68);
+    }
 }
 
 @media (max-width: 420px) {
