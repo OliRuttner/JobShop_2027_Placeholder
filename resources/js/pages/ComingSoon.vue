@@ -931,20 +931,6 @@ onBeforeUnmount(() => {
         <header class="top-navbar" aria-label="Primary navigation">
             <div class="navbar-inner">
                 <a
-                    href="/"
-                    class="navbar-link jobshop-link"
-                    aria-label="JobShop"
-                >
-                    <img
-                        :src="JobShop_logo_white"
-                        alt="JobShop®"
-                        class="brand-logo jobshop-logo"
-                    />
-                </a>
-
-                <span class="partner-divider" aria-hidden="true"></span>
-
-                <a
                     href="https://bestcj.ro"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -955,6 +941,20 @@ onBeforeUnmount(() => {
                         :src="BESTCJ_signature_white"
                         alt="BEST Cluj-Napoca"
                         class="brand-logo best-logo"
+                    />
+                </a>
+
+                <span class="partner-divider" aria-hidden="true"></span>
+
+                <a
+                    href="/"
+                    class="navbar-link jobshop-link"
+                    aria-label="JobShop"
+                >
+                    <img
+                        :src="JobShop_logo_white"
+                        alt="JobShop®"
+                        class="brand-logo jobshop-logo"
                     />
                 </a>
 

@@ -120,13 +120,13 @@ describe('JOBSHOP Coming Soon Page', () => {
             'Universitatea Tehnică din Cluj-Napoca',
         );
 
-        // Verify BEST appears after JobShop in DOM order (right on desktop, bottom on mobile)
+        // Verify logo order: BEST Cluj-Napoca, JobShop®, UTCN
         const headerLogos = wrapper
             .findAll('header.top-navbar img.brand-logo')
             .map((el) => el.attributes('alt'));
         expect(headerLogos).toEqual([
-            'JobShop®',
             'BEST Cluj-Napoca',
+            'JobShop®',
             'Universitatea Tehnică din Cluj-Napoca',
         ]);
 
