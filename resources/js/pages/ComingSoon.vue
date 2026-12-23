@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
-import BESTCJ_signature_white from '../../images/BEST_logomark.png';
+import BESTCJ_signature_white from '../../images/BESTCJ_signature_white.svg';
+import JobShop_logo_white from '../../images/JobShop_logo_white.png';
+import UTCN_logo_white from '../../images/UTCN_logo_white.png';
 
 interface BlobConfig {
     id: number;
@@ -927,19 +929,51 @@ onBeforeUnmount(() => {
     <div class="coming-soon-root" :class="{ 'is-entered': entered }">
         <!-- Top Navbar -->
         <header class="top-navbar" aria-label="Primary navigation">
-            <a
-                href="https://bestcj.ro"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="brand-pill"
-                aria-label="BEST Cluj-Napoca"
-            >
-                <img
-                    :src="BESTCJ_signature_white"
-                    alt="BEST Cluj-Napoca"
-                    class="brand-logo"
-                />
-            </a>
+            <div class="navbar-inner">
+                <a
+                    href="/"
+                    class="navbar-link jobshop-link"
+                    aria-label="JobShop"
+                >
+                    <img
+                        :src="JobShop_logo_white"
+                        alt="JobShop®"
+                        class="brand-logo jobshop-logo"
+                    />
+                </a>
+
+                <span class="partner-divider" aria-hidden="true"></span>
+
+                <a
+                    href="https://bestcj.ro"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="navbar-link best-link"
+                    aria-label="BEST Cluj-Napoca"
+                >
+                    <img
+                        :src="BESTCJ_signature_white"
+                        alt="BEST Cluj-Napoca"
+                        class="brand-logo best-logo"
+                    />
+                </a>
+
+                <span class="partner-divider" aria-hidden="true"></span>
+
+                <a
+                    href="https://www.utcluj.ro"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="navbar-link utcn-link"
+                    aria-label="Universitatea Tehnică din Cluj-Napoca"
+                >
+                    <img
+                        :src="UTCN_logo_white"
+                        alt="Universitatea Tehnică din Cluj-Napoca"
+                        class="brand-logo utcn-logo"
+                    />
+                </a>
+            </div>
         </header>
 
         <!-- GPU WebGL Liquid Metaball Stage -->
@@ -1315,23 +1349,42 @@ onBeforeUnmount(() => {
     border: 0;
 }
 
-/* Top Navbar */
+/* Top Navbar — Frosted Glass Pill Dock */
 .top-navbar {
+    --best-logo-h: clamp(35px, 3.8vw, 40px);
     position: fixed;
-    top: 0;
+    top: clamp(12px, 2.2vh, 24px);
     left: 0;
     right: 0;
+    margin-inline: auto;
     z-index: 6;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: clamp(16px, 2.8vw, 28px) clamp(18px, 3.4vw, 36px);
-    pointer-events: none;
+    width: fit-content;
+    max-width: calc(100% - 24px);
+    border-radius: 999px;
+    background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.16) 0%,
+        rgba(18, 22, 52, 0.44) 48%,
+        rgba(10, 14, 38, 0.64) 100%
+    );
+    backdrop-filter: blur(22px) saturate(145%);
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.34),
+        inset 0 -1px 1px rgba(255, 255, 255, 0.08),
+        0 16px 40px rgba(0, 0, 0, 0.48);
     opacity: 0;
     transform: translateY(-10px);
     transition:
         opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.1s,
-        transform 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.1s;
+        transform 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.1s,
+        border-color 0.2s ease;
+}
+
+.top-navbar:hover,
+.top-navbar:focus-within {
+    border-color: rgba(255, 255, 255, 0.3);
 }
 
 .coming-soon-root.is-entered .top-navbar {
@@ -1339,43 +1392,67 @@ onBeforeUnmount(() => {
     transform: translateY(0);
 }
 
-.brand-pill {
-    pointer-events: auto;
+.navbar-inner {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 8px 16px;
-    border-radius: 999px;
-    background: radial-gradient(
-        140% 120% at 50% 15%,
-        rgba(255, 255, 255, 0.16),
-        rgba(255, 255, 255, 0.03) 60%,
-        rgba(15, 21, 58, 0.16) 100%
-    );
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.28),
-        0 10px 26px rgba(0, 0, 0, 0.36);
-    transition:
-        border-color 0.2s ease,
-        background-color 0.2s ease,
-        transform 0.2s ease;
+    gap: calc(var(--best-logo-h) * 0.42);
+    padding: clamp(12px, 1.2vw, 16px) clamp(24px, 3.2vw, 40px);
 }
 
-.brand-pill:hover,
-.brand-pill:focus-visible {
-    border-color: rgba(255, 255, 255, 0.34);
+.navbar-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 6px;
+    transition: transform 0.2s ease;
+}
+
+.navbar-link:hover,
+.navbar-link:focus-visible {
     transform: translateY(-1px);
     outline: none;
 }
 
+.navbar-link:focus-visible {
+    outline: 2px solid rgba(255, 255, 255, 0.45);
+    outline-offset: 6px;
+}
+
+.partner-divider {
+    width: 1px;
+    height: calc(var(--best-logo-h) * 0.82);
+    background: linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0),
+        rgba(255, 255, 255, 0.26),
+        rgba(255, 255, 255, 0)
+    );
+    flex-shrink: 0;
+}
+
 .brand-logo {
     display: block;
-    height: clamp(20px, 6.5vw, 50px);
     width: auto;
+    max-width: none;
+    flex-shrink: 0;
     object-fit: contain;
+    opacity: 1;
+    filter: none;
+}
+
+.jobshop-logo {
+    height: calc(var(--best-logo-h) * 0.72);
+}
+
+.best-logo {
+    height: var(--best-logo-h);
+    min-height: 35px;
+}
+
+.utcn-logo {
+    height: calc(var(--best-logo-h) * 1.24);
 }
 
 /* WebGL Liquid Metaball Stage */
@@ -1444,7 +1521,7 @@ onBeforeUnmount(() => {
     margin: 0;
     font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
     font-weight: 700;
-    font-size: clamp(4rem, 15vw, 9.5rem);
+    font-size: clamp(3.35rem, 15vw, 9.5rem);
     line-height: 0.92;
     letter-spacing: -0.04em;
     text-transform: uppercase;
@@ -1622,11 +1699,21 @@ onBeforeUnmount(() => {
 
 /* Avoid live backdrop-filter compositing passes on iOS / mobile touch screens */
 @media (max-width: 768px), (hover: none) {
-    .brand-pill,
     .social-bar {
         backdrop-filter: none;
         -webkit-backdrop-filter: none;
         background: rgba(14, 18, 42, 0.72);
+    }
+
+    .top-navbar {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        background: linear-gradient(
+            180deg,
+            rgba(255, 255, 255, 0.18) 0%,
+            rgba(24, 30, 68, 0.72) 55%,
+            rgba(10, 14, 38, 0.86) 100%
+        );
     }
 
     .countdown-glass {
@@ -1641,6 +1728,17 @@ onBeforeUnmount(() => {
     }
 }
 
+@media (max-width: 480px) {
+    .navbar-inner {
+        gap: 11px;
+        padding: 10px 20px;
+    }
+
+    .jobshop-logo {
+        height: 22px;
+    }
+}
+
 @media (max-width: 420px) {
     .countdown-glass {
         gap: 8px;
@@ -1649,6 +1747,21 @@ onBeforeUnmount(() => {
 
     .countdown-unit {
         min-width: 34px;
+    }
+}
+
+@media (max-width: 350px) {
+    .navbar-inner {
+        gap: 9px;
+        padding: 10px 16px;
+    }
+
+    .jobshop-logo {
+        height: 20px;
+    }
+
+    .hero-overlay {
+        padding: 0 14px;
     }
 }
 

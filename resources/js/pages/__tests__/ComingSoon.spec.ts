@@ -95,16 +95,40 @@ describe('JOBSHOP Coming Soon Page', () => {
         expect(values).toEqual(['00', '00', '00', '00']);
     });
 
-    it('renders the BEST Cluj-Napoca brand link and all 4 social links safely', () => {
+    it('renders the JobShop, BEST Cluj-Napoca, and UTCN logos and all 4 social links safely', () => {
         const wrapper = mount(ComingSoon);
 
-        const brandLink = wrapper.find('a.brand-pill');
-        expect(brandLink.attributes('href')).toBe('https://bestcj.ro');
-        expect(brandLink.attributes('target')).toBe('_blank');
-        expect(brandLink.attributes('rel')).toBe('noopener noreferrer');
-        expect(brandLink.find('img.brand-logo').attributes('alt')).toBe(
+        const jobshopLink = wrapper.find('a.jobshop-link');
+        expect(jobshopLink.attributes('href')).toBe('/');
+        expect(jobshopLink.find('img.jobshop-logo').attributes('alt')).toBe(
+            'JobShop®',
+        );
+
+        const bestLink = wrapper.find('a.best-link');
+        expect(bestLink.attributes('href')).toBe('https://bestcj.ro');
+        expect(bestLink.attributes('target')).toBe('_blank');
+        expect(bestLink.attributes('rel')).toBe('noopener noreferrer');
+        expect(bestLink.find('img.best-logo').attributes('alt')).toBe(
             'BEST Cluj-Napoca',
         );
+
+        const utcnLink = wrapper.find('a.utcn-link');
+        expect(utcnLink.attributes('href')).toBe('https://www.utcluj.ro');
+        expect(utcnLink.attributes('target')).toBe('_blank');
+        expect(utcnLink.attributes('rel')).toBe('noopener noreferrer');
+        expect(utcnLink.find('img.utcn-logo').attributes('alt')).toBe(
+            'Universitatea Tehnică din Cluj-Napoca',
+        );
+
+        // Verify BEST appears after JobShop in DOM order (right on desktop, bottom on mobile)
+        const headerLogos = wrapper
+            .findAll('header.top-navbar img.brand-logo')
+            .map((el) => el.attributes('alt'));
+        expect(headerLogos).toEqual([
+            'JobShop®',
+            'BEST Cluj-Napoca',
+            'Universitatea Tehnică din Cluj-Napoca',
+        ]);
 
         const expectedSocials = [
             {
