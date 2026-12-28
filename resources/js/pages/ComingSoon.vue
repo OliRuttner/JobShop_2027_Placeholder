@@ -1443,7 +1443,7 @@ onBeforeUnmount(() => {
 }
 
 .jobshop-logo {
-    height: calc(var(--best-logo-h) * 0.72);
+    height: calc(var(--best-logo-h) * 0.465);
 }
 
 .best-logo {
@@ -1733,10 +1733,6 @@ onBeforeUnmount(() => {
         gap: 11px;
         padding: 10px 20px;
     }
-
-    .jobshop-logo {
-        height: 22px;
-    }
 }
 
 @media (max-width: 420px) {
@@ -1754,10 +1750,6 @@ onBeforeUnmount(() => {
     .navbar-inner {
         gap: 9px;
         padding: 10px 16px;
-    }
-
-    .jobshop-logo {
-        height: 20px;
     }
 
     .hero-overlay {
